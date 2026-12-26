@@ -120,7 +120,7 @@ final class SessionRecorder: ObservableObject {
     }
 
     func segnaPunto(nostro: Bool) {
-        guard isRecording, punteggio.vincitore == nil else { return }
+        guard isRecording, !punteggio.finita else { return }
         let prima = punteggio
         punti.append(nostro)
         punteggio.segna(nostro: nostro)
@@ -134,9 +134,17 @@ final class SessionRecorder: ObservableObject {
     func annullaPunto() {
         guard isRecording, !punti.isEmpty else { return }
         punti.removeLast()
+        let continuava = punteggio.continua
         punteggio = Punteggio(regole: punteggio.regole, punti: punti)
+        // La scelta resta, a meno che annullando la partita torni aperta
+        if continuava { punteggio.continuaAContare() }
         scriviRiga("annulla,\(Date().timeIntervalSince1970)")
         WKInterfaceDevice.current().play(.retry)
+    }
+
+    func continuaAContare() {
+        guard isRecording else { return }
+        punteggio.continuaAContare()
     }
 
     var puoAnnullare: Bool { !punti.isEmpty }

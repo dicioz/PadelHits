@@ -77,18 +77,38 @@ nonisolated struct Punteggio: Sendable {
     private(set) var setVinti = [0, 0]
     private(set) var setChiusi: [[Int]] = []
     private(set) var vincitore: Int?
+    private(set) var continua = false // si contano anche i set rimasti a partita già decisa
     private var tieBreakA: Int? // punti necessari, nil se si gioca un game normale
     private var tieBreakDecisivo = false // il tie-break vale come ultimo set
 
     init(regole: RegolePartita, punti: [Bool] = []) {
         self.regole = regole
-        for nostro in punti { segna(nostro: nostro) }
+        for nostro in punti {
+            // Un punto dopo la fine vuol dire che si era scelto di continuare
+            if proponeDiContinuare { continuaAContare() }
+            segna(nostro: nostro)
+        }
+    }
+
+    // Partita decisa con set ancora da giocare (es. 2-0 al meglio di 3): si chiede cosa fare
+    var proponeDiContinuare: Bool {
+        vincitore != nil && !continua && setChiusi.count < regole.numeroSet
+    }
+
+    // Non si segna più: partita decisa e nessuna scelta di continuare, o set finiti
+    var finita: Bool {
+        vincitore != nil && (!continua || setChiusi.count >= regole.numeroSet)
+    }
+
+    // Chi ha vinto resta lo stesso; i set rimasti si giocano normalmente
+    mutating func continuaAContare() {
+        if proponeDiContinuare { continua = true }
     }
 
     var inTieBreak: Bool { tieBreakA != nil }
 
     mutating func segna(nostro: Bool) {
-        guard vincitore == nil else { return }
+        guard !finita else { return }
         let w = nostro ? 0 : 1
         let l = 1 - w
         punti[w] += 1
@@ -140,7 +160,8 @@ nonisolated struct Punteggio: Sendable {
         tieBreakA = nil
         tieBreakDecisivo = false
 
-        guard regole.numeroSet > 0 else { return }
+        // A partita già decisa (si sta continuando) il vincitore non cambia
+        guard regole.numeroSet > 0, vincitore == nil else { return }
         let metà = regole.numeroSet / 2
         if setVinti[w] > metà {
             vincitore = w
@@ -171,10 +192,8 @@ nonisolated struct Punteggio: Sendable {
     // es. "6-4  3-6  2-1"; il set in corso compare solo se iniziato
     var risultato: String {
         var set = setChiusi
-        if vincitore == nil {
-            let inCorso = tieBreakDecisivo ? punti : game
-            if inCorso != [0, 0] { set.append(inCorso) }
-        }
+        let inCorso = tieBreakDecisivo ? punti : game
+        if inCorso != [0, 0] { set.append(inCorso) }
         return set.map { "\($0[0])-\($0[1])" }.joined(separator: "  ")
     }
 }

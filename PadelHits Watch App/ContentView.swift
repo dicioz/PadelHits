@@ -71,7 +71,9 @@ struct ContentView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
 
-            if let vincitore = punteggio.vincitore {
+            if punteggio.proponeDiContinuare {
+                sceltaFinePartita(punteggio)
+            } else if punteggio.finita, let vincitore = punteggio.vincitore {
                 VStack(spacing: 4) {
                     Text(vincitore == 0 ? "Vinta" : "Persa")
                         .font(.system(.title2, weight: .heavy).width(.expanded))
@@ -102,9 +104,41 @@ struct ContentView: View {
         .padding(.bottom, 14) // i pallini delle pagine
     }
 
+    private func sceltaFinePartita(_ punteggio: Punteggio) -> some View {
+        VStack(spacing: 6) {
+            Text(punteggio.risultato)
+                .font(.headline.monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+
+            Button {
+                recorder.continuaAContare()
+            } label: {
+                Text("Continua a contare")
+                    .fontWeight(.heavy)
+                    .foregroundStyle(Color(esadecimale: 0x08245C))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(.pallina)
+
+            // Come "Termina": chiude la registrazione e salva la sessione
+            Button {
+                recorder.stop()
+            } label: {
+                Text("Finisci partita")
+                    .fontWeight(.heavy)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glass)
+        }
+        .frame(maxHeight: .infinity)
+    }
+
     // es. "Set 2: 4-3" con i set già vinti, oppure l'avviso del punto decisivo
     private func intestazione(_ punteggio: Punteggio) -> String {
-        if punteggio.vincitore != nil { return "Partita finita" }
+        if punteggio.proponeDiContinuare { return punteggio.vincitore == 0 ? "Partita vinta" : "Partita persa" }
+        if punteggio.finita { return "Partita finita" }
         if let avviso = punteggio.avviso {
             return punteggio.inTieBreak ? avviso : "\(avviso), game \(punteggio.game[0])-\(punteggio.game[1])"
         }

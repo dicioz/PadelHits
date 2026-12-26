@@ -79,6 +79,27 @@ verifica(p.vincitore == 0 && p.risultato == "6-0  6-0", "due set vinti")
 p.segna(nostro: false)
 verifica(p.punti == [0, 0], "a partita finita non si segna")
 
+// Dopo il 2-0 si può continuare con il terzo set
+p = Punteggio(regole: regole { $0.setDecisivo = .superTieBreak10 })
+game(&p, true, 12)
+verifica(p.proponeDiContinuare && p.finita, "proposta sul 2-0")
+p.continuaAContare()
+verifica(!p.proponeDiContinuare && !p.finita && !p.inTieBreak, "terzo set normale")
+game(&p, false, 6)
+verifica(p.finita && !p.proponeDiContinuare && p.vincitore == 0 && p.risultato == "6-0  6-0  0-6", "dopo il terzo set non si propone")
+
+// Rileggendo i punti si ottiene lo stesso risultato
+p = Punteggio(regole: regole(), punti: Array(repeating: true, count: 48) + Array(repeating: false, count: 8))
+verifica(p.vincitore == 0 && p.risultato == "6-0  6-0  0-2", "punti dopo il 2-0 riletti")
+
+p = Punteggio(regole: regole())
+game(&p, true, 6); game(&p, false, 6); game(&p, true, 6)
+verifica(p.finita && !p.proponeDiContinuare, "nessuna proposta sul 2-1")
+
+p = Punteggio(regole: regole { $0.numeroSet = 1 })
+game(&p, true, 6)
+verifica(p.finita && !p.proponeDiContinuare, "nessuna proposta con un set")
+
 p = Punteggio(regole: regole { $0.setDecisivo = .superTieBreak10 })
 game(&p, true, 6); game(&p, false, 6)
 verifica(p.inTieBreak && p.avviso == "Super tie-break", "super tie-break sul 1-1")
