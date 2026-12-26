@@ -1,5 +1,5 @@
 // Verifica delle regole del punteggio, senza Xcode:
-//   swiftc Punteggio.swift PadelHits/Film.swift Test/main.swift -o /tmp/test_punteggio && /tmp/test_punteggio
+//   swiftc Punteggio.swift PadelHits/Film.swift PadelHits/Card.swift Test/main.swift -o /tmp/test_punteggio && /tmp/test_punteggio
 
 import Foundation
 
@@ -141,6 +141,26 @@ let senzaOrari = Film(durata: 700, battito: battiti, partita: (regole(), puntiFi
 verifica(senzaOrari.punteggio(a: 100) == nil && senzaOrari.momenti.count == 3, "senza orari resta il battito")
 let soloPunti = Film(durata: 700, battito: [], partita: (regole(), puntiFilm), secondi: orari)
 verifica(soloPunti.bpm(a: 100) == nil && soloPunti.massimo == nil, "senza battito")
+
+// Card da condividere
+let card = Card(durata: 700, battitoMassimo: 170, film: film, punti: puntiFilm)
+verifica(card.titolo == "Partita di padel" && !card.vinta && card.risultato == "6-0  4-6", "card a partita non decisa")
+verifica(card.datoForte == "Da 0-0 a 6-0: sei game di fila", "card: serie di game")
+verifica(card.percentualePunti == Int((Double(puntiFilm.filter { $0 }.count) / Double(puntiFilm.count) * 100).rounded()), "card: punti vinti")
+
+// Sotto 0-3, poi sei game di fila e partita in un set
+var puntiRimonta = Array(repeating: false, count: 12)
+puntiRimonta += Array(repeating: true, count: 24)
+let filmRimonta = Film(durata: 700, battito: [], partita: (regole { $0.numeroSet = 1 }, puntiRimonta),
+                       secondi: puntiRimonta.indices.map { Double($0 + 1) * 10 })
+let cardRimonta = Card(durata: 700, battitoMassimo: nil, film: filmRimonta, punti: puntiRimonta)
+verifica(cardRimonta.vinta && cardRimonta.titolo == "Partita vinta", "card vinta")
+verifica(cardRimonta.datoForte == "Da 0-3 a 6-3: il set è nostro", "card: rimonta")
+
+let cardSenzaPunteggio = Card(durata: 3450, battitoMassimo: 155, film: senzaOrari, punti: [])
+verifica(cardSenzaPunteggio.risultato == "58 minuti" && cardSenzaPunteggio.percentualePunti == nil, "card senza punteggio")
+verifica(cardSenzaPunteggio.datoForte == "Il cuore fino a 155 bpm", "card: battito")
+verifica(Card(durata: 40, battitoMassimo: nil, film: senzaOrari, punti: []).datoForte == nil, "card senza niente")
 
 print(errori == 0 ? "Tutto a posto" : "\(errori) errori")
 exit(errori == 0 ? 0 : 1)

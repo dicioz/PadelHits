@@ -16,6 +16,7 @@ struct DettaglioSessioneView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confermaEliminazione = false
     @State private var film: FilmDaVedere?
+    @State private var mostraCard = false
 
     private struct FilmDaVedere: Identifiable {
         let id = UUID()
@@ -63,12 +64,26 @@ struct DettaglioSessioneView: View {
                     .buttonStyle(.plain)
                 }
 
+                if sessione.haFilm {
+                    Button {
+                        mostraCard = true
+                    } label: {
+                        Label("Crea la card", systemImage: "square.and.arrow.up")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .background(Color.blocco, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 battito
             }
             .padding(20)
         }
         .background { SfondoCampo() }
         .fullScreenCover(item: $film) { FilmView(film: $0.film) }
+        .sheet(isPresented: $mostraCard) { CondividiCardView(sessione: sessione) }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         // I pulsanti della barra di sistema sono in Liquid Glass
