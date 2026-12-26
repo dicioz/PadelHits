@@ -7,25 +7,27 @@ struct ContentView: View {
     @AppStorage("percentualeDritto") private var percentualeDritto = 0 // ultima partita, arriva dall'iPhone
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                if recorder.isRecording {
-                    inPartita
-                } else {
-                    pronto
-                }
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 10) {
+                    if recorder.isRecording {
+                        inPartita
+                    } else {
+                        pronto
+                    }
 
-                // Sessioni non ancora arrivate sull'iPhone
-                if !recorder.fileInAttesa.isEmpty {
-                    daInviare
+                    // Sessioni non ancora arrivate sull'iPhone
+                    if !recorder.fileInAttesa.isEmpty {
+                        daInviare
+                    }
                 }
+                .padding(.horizontal, 8)
             }
-            .padding(.horizontal, 8)
-        }
-        .background {
-            LinearGradient(colors: [Color(esadecimale: 0x1668E3), Color(esadecimale: 0x08245C)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-                .ignoresSafeArea()
+            // Sfondo fino ai bordi dello schermo, anche dietro l'ora
+            .containerBackground(for: .navigation) {
+                LinearGradient(colors: [Color(esadecimale: 0x1668E3), Color(esadecimale: 0x08245C)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
         }
         .confirmationDialog("Eliminare le sessioni non ancora inviate?", isPresented: $confermaEliminazione) {
             Button("Elimina", role: .destructive) {
