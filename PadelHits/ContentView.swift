@@ -39,7 +39,7 @@ struct ContentView: View {
     var body: some View {
         VStack (alignment: .leading, spacing: 4){
             VStack (alignment: .leading, spacing: 4){
-                Text("Padel Ace")
+                Text("PadelHits")
                     .font(.title)
                     .padding(.horizontal, 16)
                     .fontWeight(.bold)
