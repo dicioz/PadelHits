@@ -166,7 +166,9 @@ class ConnectivityManager: NSObject, WCSessionDelegate, ObservableObject {
 
                     // Applico il debounce: conto il colpo solo se è diverso dal precedente
                     // OPPURE se è passato abbastanza tempo (campioni) dall'ultimo colpo uguale.
-                    let colpoValido = (colpoRilevato != ultimoColpo) || (inizio - indiceUltimoColpo >= cooldownCampioni)
+                    // Le finestre "nocolpo" non sono colpi: conto solo dritto e rovescio.
+                    let eUnColpo = colpoRilevato == "dritto" || colpoRilevato == "rovescio"
+                    let colpoValido = eUnColpo && ((colpoRilevato != ultimoColpo) || (inizio - indiceUltimoColpo >= cooldownCampioni))
                     if colpoValido {
                         if colpoRilevato == "dritto" { drittoLocali += 1 }
                         else if colpoRilevato == "rovescio" { rovescioLocali += 1 }
