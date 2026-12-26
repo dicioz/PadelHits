@@ -5,24 +5,145 @@
 //  Created by Di Cillo, Cristian on 11/07/2026.
 //
 
+// Serve solo all'iPhone (il file è incluso anche nel target del Watch)
+#if os(iOS)
 
 import Foundation
-import WatchConnectivity
-import Combine
 import WatchConnectivity
 import CoreML
 import SwiftData
 
-// aspetta i file dal watch in background, legge il csv e poi prepara i dati per la rete neurale, inferenza e prepara oggetto per il db
-class ConnectivityManager: NSObject, WCSessionDelegate, ObservableObject {
-    static let shared = ConnectivityManager() // garantisce una unica istanza condivida in tutt l'a'pp
-    
-    // Questa variabile conterrà la sessione ricevuta e notificherà SwiftUI
-    @Published var ultimaSessioneRicevuta: [String: Any]?
-    @Published var conteggioColpi: [String: Int] = [:]
-    @Published var colpiTotali: Int = 0
-    // @Published var storicoSessioni: [SessionePadel] = []
-    @Published var sessioneDaSalvare: SessionePadel? = nil
+// Database condiviso tra la UI e la ricezione in background
+enum Archivio {
+    static let container: ModelContainer = {
+        do {
+            return try ModelContainer(for: SessionePadel.self)
+        } catch {
+            fatalError("Impossibile aprire il database: \(error)")
+        }
+    }()
+}
+
+// Cartelle dei CSV: quelli appena arrivati stanno in "DaElaborare" finché la sessione
+// non è nel database, poi passano in Documents e lì restano.
+nonisolated enum CartelleSessioni {
+    static var documenti: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    }
+
+    static var daElaborare: URL {
+        let url = documenti.appendingPathComponent("DaElaborare", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    static var inAttesa: [URL] {
+        let file = (try? FileManager.default.contentsOfDirectory(at: daElaborare, includingPropertiesForKeys: nil)) ?? []
+        return file
+            .filter { $0.pathExtension == "csv" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    // Sposta il file appena ricevuto al sicuro. Se è già arrivato in passato non fa nulla.
+    static func conserva(_ temporaneo: URL) throws {
+        let nome = temporaneo.lastPathComponent
+        let inCoda = daElaborare.appendingPathComponent(nome)
+        let elaborato = documenti.appendingPathComponent(nome)
+        if FileManager.default.fileExists(atPath: inCoda.path) || FileManager.default.fileExists(atPath: elaborato.path) {
+            return
+        }
+        try FileManager.default.moveItem(at: temporaneo, to: inCoda)
+    }
+
+    static func segnaElaborato(_ url: URL) throws {
+        try FileManager.default.moveItem(at: url, to: documenti.appendingPathComponent(url.lastPathComponent))
+    }
+}
+
+nonisolated struct RisultatoAnalisi: Sendable {
+    var fine: Double
+    var secondi: Double
+    var dritto: Int
+    var rovescio: Int
+}
+
+// Legge il CSV e conta i colpi con il modello
+nonisolated enum AnalisiSessione {
+    private static let dimensioneFinestra = 100
+    private static let step = 50 // overlap del 50%
+
+    // Trasforma i normali array in quelli richiesti dal modello
+    private static func creaMultiArray(da array: ArraySlice<Double>) throws -> MLMultiArray {
+        let multiArray = try MLMultiArray(shape: [100], dataType: .double)
+        for (indice, valore) in array.enumerated() {
+            multiArray[indice] = NSNumber(value: valore)
+        }
+        return multiArray
+    }
+
+    // nil se il file non contiene neanche un campione
+    static func analizza(_ url: URL) throws -> RisultatoAnalisi? {
+        let contenuto = try String(contentsOf: url, encoding: .utf8)
+
+        var assi = [[Double]](repeating: [], count: 6) // ax, ay, az, gx, gy, gz
+        var primo: Double?
+        var ultimo = 0.0
+        for riga in contenuto.split(separator: "\n").dropFirst() {
+            let colonne = riga.split(separator: ",")
+            guard colonne.count >= 7, let ts = Double(colonne[0]) else { continue }
+            if primo == nil { primo = ts }
+            ultimo = ts
+            for asse in 0..<6 {
+                assi[asse].append(Double(colonne[asse + 1]) ?? 0.0)
+            }
+        }
+        guard let inizioSessione = primo else { return nil }
+
+        let modello = try PadelhitsModel(configuration: MLModelConfiguration())
+        // Lo stato iniziale dell'LSTM deve essere a zero: MLMultiArray non lo azzera da solo
+        var stato = try MLMultiArray(shape: [400], dataType: .double)
+        for i in 0..<stato.count { stato[i] = 0 }
+
+        var risultato = RisultatoAnalisi(fine: ultimo, secondi: ultimo - inizioSessione, dritto: 0, rovescio: 0)
+
+        // ignoro una predizione se è uguale alla precedente ed è arrivata troppo "vicina" nel tempo:
+        // tra due colpi identici deve passare almeno una finestra intera.
+        let cooldownCampioni = 100
+        var ultimoColpo = ""
+        var indiceUltimoColpo = -cooldownCampioni // così il primissimo colpo viene sempre contato
+
+        var inizio = 0
+        while inizio + dimensioneFinestra <= assi[0].count {
+            try autoreleasepool {
+                let fine = inizio + dimensioneFinestra
+                let finestre = try assi.map { try creaMultiArray(da: $0[inizio..<fine]) }
+                let predizione = try modello.prediction(ax: finestre[0], ay: finestre[1], az: finestre[2],
+                                                        gx: finestre[3], gy: finestre[4], gz: finestre[5],
+                                                        stateIn: stato)
+                stato = predizione.stateOut
+                let colpo = predizione.label
+
+                // Le finestre "nocolpo" non sono colpi: conto solo dritto e rovescio.
+                let eUnColpo = colpo == "dritto" || colpo == "rovescio"
+                if eUnColpo && (colpo != ultimoColpo || inizio - indiceUltimoColpo >= cooldownCampioni) {
+                    if colpo == "dritto" { risultato.dritto += 1 } else { risultato.rovescio += 1 }
+                    ultimoColpo = colpo
+                    indiceUltimoColpo = inizio
+                }
+            }
+            inizio += step
+        }
+        return risultato
+    }
+}
+
+// Riceve i file dal Watch, anche con l'app in background, e salva le sessioni nel database
+nonisolated final class ConnectivityManager: NSObject, WCSessionDelegate, @unchecked Sendable {
+    static let shared = ConnectivityManager() // una sola istanza condivisa in tutta l'app
+
+    // performExpiringActivity lavora fuori dal thread principale e può partire più volte insieme:
+    // il lock fa elaborare una sessione alla volta
+    private let lock = NSLock()
 
     override init() {
         super.init()
@@ -32,206 +153,79 @@ class ConnectivityManager: NSObject, WCSessionDelegate, ObservableObject {
             session.activate()
         }
     }
-    // MARK: - Helper Core ML
-        // Questa funzione trasforma i nostri normali array in quelli richiesti dall'IA
-        private func creaMultiArray(da array: [Double]) -> MLMultiArray? {
-            guard let multiArray = try? MLMultiArray(shape: [100], dataType: .double) else { return nil }
-            for (indice, valore) in array.enumerated() {
-                multiArray[indice] = NSNumber(value: valore)
+
+    // Elabora i CSV arrivati e non ancora salvati (anche quelli lasciati a metà in precedenza)
+    func elaboraInSospeso() {
+        // Chiede a iOS tempo in più per finire se l'app è in background
+        ProcessInfo.processInfo.performExpiringActivity(withReason: "Analisi sessione padel") { scaduto in
+            guard !scaduto else { return }
+            for url in CartelleSessioni.inAttesa {
+                self.elabora(url)
             }
-            return multiArray
-        }
-    
-    // MARK: - Ricezione Dati su iPhone
-    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String : Any] = [:]) {
-        // I dati arrivano in background. Dobbiamo aggiornare la UI sul thread principale (Main Thread)
-        DispatchQueue.main.async {
-            self.ultimaSessioneRicevuta = userInfo
-            print("Nuovi dati ricevuti e pubblicati per SwiftUI: \(userInfo)")
         }
     }
 
-    // avviata quando l'iphone ha scaricato il file dal watch
+    private func elabora(_ url: URL) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+
+        do {
+            if let risultato = try AnalisiSessione.analizza(url) {
+                let nome = url.lastPathComponent
+                try DispatchQueue.main.sync {
+                    try MainActor.assumeIsolated {
+                        try Self.salva(risultato, nomeFile: nome)
+                    }
+                }
+            }
+            try CartelleSessioni.segnaElaborato(url)
+        } catch {
+            // Il file resta in "DaElaborare" e viene riprovato al prossimo avvio
+            print("Errore durante l'elaborazione di \(url.lastPathComponent): \(error.localizedDescription)")
+        }
+    }
+
+    @MainActor
+    private static func salva(_ risultato: RisultatoAnalisi, nomeFile: String) throws {
+        let context = Archivio.container.mainContext
+        let esistenti = try context.fetch(FetchDescriptor<SessionePadel>())
+        guard !esistenti.contains(where: { $0.nomeFile == nomeFile }) else { return }
+
+        let formatter = DateFormatter()
+        formatter.dateFormat = "dd/MM/yy HH:mm"
+        let secondi = risultato.secondi
+
+        context.insert(SessionePadel(
+            orario: formatter.string(from: Date(timeIntervalSince1970: risultato.fine)),
+            colpiTotali: risultato.dritto + risultato.rovescio,
+            dritto: risultato.dritto,
+            rovescio: risultato.rovescio,
+            durata: secondi < 60 ? "\(Int(secondi)) sec" : "\(Int(secondi / 60)) min",
+            secondiTotali: secondi,
+            nomeFile: nomeFile
+        ))
+        try context.save()
+    }
+
+    // avviata quando l'iPhone ha scaricato il file dal Watch
     func session(_ session: WCSession, didReceive file: WCSessionFile) {
-            print("Un nuovo file CSV è arrivato dal Watch!")
-            
-            let urlTemporaneo = file.fileURL
-            
-            guard let dirIphone = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
-                print("Impossibile trovare la cartella Documents su iPhone")
-                return
-            }
-            
-            let nomeFile = urlTemporaneo.lastPathComponent
-            let urlDestinazione = dirIphone.appendingPathComponent(nomeFile)
-            
-            do {
-                try FileManager.default.moveItem(at: urlTemporaneo, to: urlDestinazione)
-                print("File salvato con successo su iPhone in: \(urlDestinazione.path)")
-                
-                var statoMemoria = try? MLMultiArray(shape: [400], dataType: .double)
-                // raccolgono i campioni del CSV, così dopo posso farci scorrere sopra la finestra.
-                var bloccoAx = [Double](); var bloccoAy = [Double](); var bloccoAz = [Double]()
-                var bloccoGx = [Double](); var bloccoGy = [Double](); var bloccoGz = [Double]()
-                
-                let modello = try PadelhitsModel(configuration: MLModelConfiguration())
-                let contenutoCompleto = try String(contentsOf: urlDestinazione, encoding: .utf8) // se file grande meglio usare InputStream
-                let righe = contenutoCompleto.components(separatedBy: "\n")
-                
-                // Estrazione dell'orario dal nome del file
-                let soloNumeri = nomeFile.components(separatedBy: CharacterSet.decimalDigits.inverted).joined()
-                var orarioFormattato = "Orario sconosciuto"
-                var durataFormattata = "-"
-                var oreGiocate: Float = 0
-                var durataInSecondi: Double = 0.0
-                if let timestampFine = Double(soloNumeri) {
-                    let data = Date(timeIntervalSince1970: timestampFine)
-                    let formatter = DateFormatter()
-                    formatter.dateFormat = "dd/MM/yy HH:mm"
-                    orarioFormattato = formatter.string(from: data)
-                    // estratto dai metadata associato al trasferimento
-                    if let timestampInizio = file.metadata?["inizioSessione"] as? Double {
-                        // Calcoliamo la differenza in secondi e la trasformiamo in minuti
-                        let secondiTrascorsi = timestampFine - timestampInizio
-                        let minutiTrascorsi = Int(secondiTrascorsi / 60)
-                        durataInSecondi = secondiTrascorsi
-                        // Se è durata meno di un minuto, mostriamo i secondi per precisione
-                        if minutiTrascorsi == 0 {
-                            durataFormattata = "\(Int(secondiTrascorsi)) sec"
-                        } else {
-                            durataFormattata = "\(minutiTrascorsi) min"
-                        }
-                    }
-                }
-                
-                // Contatori locali allineati alla SessionCard
-                var drittoLocali = 0
-                var rovescioLocali = 0
-                var totaliLocali = 0
-
-                //  leggo tutte le righe del CSV e riempio i blocchi con tutti i campioni.
-                for i in 1..<righe.count {
-                    let rigaCorrente = righe[i]
-                    if rigaCorrente.isEmpty { continue }
-
-                    let colonne = rigaCorrente.split(separator: ",")
-                    if colonne.count >= 7 {
-                        bloccoAx.append(Double(colonne[1]) ?? 0.0)
-                        bloccoAy.append(Double(colonne[2]) ?? 0.0)
-                        bloccoAz.append(Double(colonne[3]) ?? 0.0)
-                        bloccoGx.append(Double(colonne[4]) ?? 0.0)
-                        bloccoGy.append(Double(colonne[5]) ?? 0.0)
-                        bloccoGz.append(Double(colonne[6]) ?? 0.0)
-                    }
-                }
-
-                // inizio sliding window
-                let dimensioneFinestra = 100
-                let step = 50 // overlap del 50%
-
-            
-                // ignoro una predizione se è uguale alla precedente ed è arrivata troppo "vicina" nel tempo. Traduco il cooldown in numero di campioni:
-                // richiedo che tra due colpi identici passi almeno una finestra intera prima di ricontarli.
-                let cooldownCampioni = 100
-                var ultimoColpo = ""
-                var indiceUltimoColpo = -cooldownCampioni // così il primissimo colpo viene sempre contato
-
-                // faccio scorrere l'inizio della finestra da 0 in avanti, di "step" alla volta,
-                // finché la finestra da 100 campioni ci sta ancora dentro il segnale
-                var inizio = 0
-                while inizio + dimensioneFinestra <= bloccoAx.count {
-                    let fine = inizio + dimensioneFinestra
-                    // ritaglio la porzione (slice) di 100 campioni per ogni asse
-                    let finestraAx = Array(bloccoAx[inizio..<fine])
-                    let finestraAy = Array(bloccoAy[inizio..<fine])
-                    let finestraAz = Array(bloccoAz[inizio..<fine])
-                    let finestraGx = Array(bloccoGx[inizio..<fine])
-                    let finestraGy = Array(bloccoGy[inizio..<fine])
-                    let finestraGz = Array(bloccoGz[inizio..<fine])
-
-                    guard let mlAx = creaMultiArray(da: finestraAx), let mlAy = creaMultiArray(da: finestraAy),
-                          let mlAz = creaMultiArray(da: finestraAz), let mlGx = creaMultiArray(da: finestraGx),
-                          let mlGy = creaMultiArray(da: finestraGy), let mlGz = creaMultiArray(da: finestraGz) else {
-                        inizio += step
-                        continue
-                    }
-                    // Mantengo stateIn/stateOut: il modello è lo stesso LSTM di prima e la sua
-                    // firma richiede questi parametri, quindi continuo a passare lo stato e a
-                    // ricevere quello aggiornato per la finestra successiva. La differenza rispetto
-                    // a prima è solo COME scelgo le finestre (scorrevoli con overlap invece che
-                    // consecutive), non il modello.
-                    let predizione = try modello.prediction(ax: mlAx, ay: mlAy, az: mlAz, gx: mlGx, gy: mlGy, gz: mlGz, stateIn: statoMemoria!)
-                    statoMemoria = predizione.stateOut
-                    let colpoRilevato = predizione.label
-
-                    // Applico il debounce: conto il colpo solo se è diverso dal precedente
-                    // OPPURE se è passato abbastanza tempo (campioni) dall'ultimo colpo uguale.
-                    // Le finestre "nocolpo" non sono colpi: conto solo dritto e rovescio.
-                    let eUnColpo = colpoRilevato == "dritto" || colpoRilevato == "rovescio"
-                    let colpoValido = eUnColpo && ((colpoRilevato != ultimoColpo) || (inizio - indiceUltimoColpo >= cooldownCampioni))
-                    if colpoValido {
-                        if colpoRilevato == "dritto" { drittoLocali += 1 }
-                        else if colpoRilevato == "rovescio" { rovescioLocali += 1 }
-                        totaliLocali += 1
-
-                        DispatchQueue.main.async {
-                            self.conteggioColpi[colpoRilevato, default: 0] += 1
-                            self.colpiTotali += 1
-                        }
-
-                        ultimoColpo = colpoRilevato
-                        indiceUltimoColpo = inizio
-                    }
-
-                    // avanzo la finestra di uno step (non di 100): è questo che crea l'overlap
-                    inizio += step
-                }
-                
-                // Salvataggio nello storico usando il modello dati, si usa il thread principale in quanto le varibaili published possono essere modificate solo da quel thread
-                DispatchQueue.main.async {
-                    let nuovaSessione = SessionePadel(
-                        orario: orarioFormattato,
-                        colpiTotali: totaliLocali,
-                        dritto: drittoLocali,
-                        rovescio: rovescioLocali,
-                        durata: durataFormattata,
-                        secondiTotali: durataInSecondi
-                    )
-                    self.sessioneDaSalvare = nuovaSessione
-                }
-                
-            } catch {
-                print("Errore durante lo spostamento o l'elaborazione del file: \(error.localizedDescription)")
-            }
+        do {
+            // Va fatto subito: iOS cancella il file temporaneo quando questa funzione termina
+            try CartelleSessioni.conserva(file.fileURL)
+        } catch {
+            print("Impossibile salvare il file ricevuto: \(error.localizedDescription)")
+            return // niente conferma: il Watch tiene il file e lo rimanda
         }
-    
-    // Metodo per svuotare i dati una volta letti o salvati, se necessario
-    func resettaSessione() {
-        self.ultimaSessioneRicevuta = nil
+        session.transferUserInfo(["fileRicevuto": file.fileURL.lastPathComponent])
+        elaboraInSospeso()
     }
 
-    
-    
     // MARK: - Delegati Obbligatori
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {}
-    #if os(iOS)
     func sessionDidBecomeInactive(_ session: WCSession) {}
     func sessionDidDeactivate(_ session: WCSession) { WCSession.default.activate() }
-    #endif
 }
-
-// MARK: - Funzione a parte
-
-
-/*struct SessionePadel: Identifiable {
-    let id = UUID()
-    let orario: String
-    let colpiTotali: Int
-    let dritto: Int
-    let rovescio: Int
-    let durata: String
-    let secondiTotali: Double
-}*/
 
 @Model
 class SessionePadel {
@@ -242,15 +236,17 @@ class SessionePadel {
     var rovescio: Int
     var durata: String
     var secondiTotali: Double
-    
-    init(orario: String, colpiTotali: Int, dritto: Int, rovescio: Int, durata: String, secondiTotali: Double) {
+    var nomeFile: String? // CSV di origine; nil per le sessioni salvate prima di questo campo
+
+    init(orario: String, colpiTotali: Int, dritto: Int, rovescio: Int, durata: String, secondiTotali: Double, nomeFile: String? = nil) {
         self.orario = orario
         self.colpiTotali = colpiTotali
         self.dritto = dritto
         self.rovescio = rovescio
         self.durata = durata
         self.secondiTotali = secondiTotali
+        self.nomeFile = nomeFile
     }
 }
 
-
+#endif

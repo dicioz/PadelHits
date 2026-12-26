@@ -7,8 +7,6 @@
 import SwiftUI
 import SwiftData
 struct ContentView: View {
-    @ObservedObject var manager = ConnectivityManager.shared
-    @Environment(\.modelContext) private var context
     @Query var storicoSessioniDB: [SessionePadel] // ottengo tuttti i record si sessionPadel salvati, se db cambia, ui si aggiorna
     var colpiTotali: Int {
         storicoSessioniDB.reduce(0) { totaleParziale, sessione in
@@ -89,16 +87,6 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding()
-        // quando viene creato un nuovo oggetto sessionPadel questo viene aggiunto nel db
-        .onChange(of: manager.sessioneDaSalvare) { vecchiaSessione, nuovaSessione in
-            if let sessione = nuovaSessione {
-                // salva nel db
-                context.insert(sessione)
-                
-                // resetta la flag per avvisare quando c'è una nuova sessione
-                manager.sessioneDaSalvare = nil
-            }
-        }
     }
 }
 
