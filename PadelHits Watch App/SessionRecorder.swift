@@ -15,6 +15,8 @@ final class SessionRecorder: ObservableObject {
 
     @Published private(set) var isRecording = false
     @Published private(set) var sampleCount = 0
+    @Published private(set) var battito: Int? // ultimo valore letto, nil finché non arriva
+    @Published private(set) var inizio = Date()
     @Published private(set) var statusMessage = "Pronto"
     @Published private(set) var fileInAttesa: [URL] = []
 
@@ -27,6 +29,7 @@ final class SessionRecorder: ObservableObject {
         return coda
     }()
     private var writer: CSVWriter?
+    private var ultimoBattito = 0.0 // timestamp dell'ultimo battito scritto
 
     private init() {
         // Se l'app si è chiusa durante una partita, recupero quello che era già su file.
@@ -53,6 +56,9 @@ final class SessionRecorder: ObservableObject {
         }
         self.writer = writer
         sampleCount = 0
+        battito = nil
+        inizio = Date()
+        ultimoBattito = inizio.timeIntervalSince1970
         isRecording = true
         statusMessage = "Registrazione..."
 
@@ -94,6 +100,13 @@ final class SessionRecorder: ObservableObject {
         }
         aggiornaFile()
         WatchConnectivityManager.shared.inviaInSospeso()
+    }
+
+    func nuovoBattito(_ bpm: Int, timestamp: Double) {
+        guard isRecording, let writer = writer, timestamp > ultimoBattito else { return }
+        ultimoBattito = timestamp
+        battito = bpm
+        coda.addOperation { @Sendable in writer.aggiungiBattito(bpm, timestamp: timestamp) }
     }
 
     func aggiornaFile() {

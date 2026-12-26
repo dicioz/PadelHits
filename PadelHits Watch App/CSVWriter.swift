@@ -40,6 +40,12 @@ nonisolated final class CSVWriter: @unchecked Sendable {
         try? handle.close()
     }
 
+    // Il battito sta nello stesso file, su righe "bpm,timestamp,valore": così arriva
+    // sull'iPhone insieme ai sensori. Va su file con il blocco successivo.
+    func aggiungiBattito(_ bpm: Int, timestamp: Double) {
+        buffer += "bpm,\(timestamp),\(bpm)\n"
+    }
+
     private func scarica() {
         guard !buffer.isEmpty else { return }
         do {

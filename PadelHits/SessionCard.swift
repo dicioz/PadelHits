@@ -7,6 +7,8 @@ struct SessionCard: View {
     var colpiTotali: Int
     var colpiDritto: Int
     var colpiRovescio: Int
+    var battitoMedio: Int? = nil
+    var battitoMassimo: Int? = nil
     // var colpiVibora: Int
     
     // calcola il colpo con il valore massimo per proporzionare le barre
@@ -53,6 +55,13 @@ struct SessionCard: View {
                 StatRow(etichetta: "Dritto", valore: colpiDritto, massimo: 100, colore: .blue)
                 StatRow(etichetta: "Rovescio", valore: colpiRovescio, massimo: 100, colore: .green)
                 //StatRow(etichetta: "Vibora", valore: colpiVibora, massimo: maxColpi, colore: .orange)
+            }
+            if let battitoMedio, let battitoMassimo {
+                Label("Media \(battitoMedio) · Max \(battitoMassimo) bpm", systemImage: "heart.fill")
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(20)

@@ -14,11 +14,23 @@ struct ContentView: View {
                     .font(.caption2)
                     .foregroundColor(recorder.isRecording ? .red : .green)
 
-                // Campioni durante registrazione
+                // Durata e battito dal vivo
                 if recorder.isRecording {
-                    Text("\(recorder.sampleCount) campioni")
-                        .font(.caption)
-                        .foregroundColor(.gray)
+                    Text(recorder.inizio, style: .timer)
+                        .font(.title2.monospacedDigit())
+                        .frame(maxWidth: .infinity)
+                        .multilineTextAlignment(.center)
+
+                    HStack(spacing: 6) {
+                        Image(systemName: "heart.fill")
+                            .foregroundColor(.red)
+                        Text(recorder.battito.map(String.init) ?? "--")
+                            .font(.title.monospacedDigit())
+                            .fontWeight(.bold)
+                        Text("bpm")
+                            .font(.caption)
+                            .foregroundColor(.gray)
+                    }
                 }
 
                 // Pulsante REC / STOP
@@ -39,6 +51,12 @@ struct ContentView: View {
                     recorder.isRecording ? Color.red.opacity(0.15) : Color.green.opacity(0.15)
                 )
                 .cornerRadius(20)
+
+                if recorder.isRecording {
+                    Text("\(recorder.sampleCount) campioni")
+                        .font(.caption2)
+                        .foregroundColor(.gray)
+                }
 
                 // Sessioni non ancora arrivate sull'iPhone
                 if !recorder.fileInAttesa.isEmpty {

@@ -37,6 +37,13 @@ struct ContentView: View {
     
     
     var body: some View {
+        NavigationStack {
+            elenco
+                .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+
+    private var elenco: some View {
         VStack (alignment: .leading, spacing: 4){
             VStack (alignment: .leading, spacing: 4){
                 Text("PadelHits")
@@ -72,14 +79,21 @@ struct ContentView: View {
                             let percDritti = Int((Double(sessione.dritto) / colpiTot) * 100)
                             let percRovesci = sessione.colpiTotali > 0 ? (100 - percDritti) : 0
 
-                            SessionCard(
-                                titolo: "Session Padel",
-                                dataOra: sessione.orario,
-                                durata: sessione.durata,
-                                colpiTotali: sessione.colpiTotali,
-                                colpiDritto: percDritti,
-                                colpiRovescio: percRovesci
-                            )
+                            NavigationLink {
+                                DettaglioSessioneView(sessione: sessione)
+                            } label: {
+                                SessionCard(
+                                    titolo: "Session Padel",
+                                    dataOra: sessione.orario,
+                                    durata: sessione.durata,
+                                    colpiTotali: sessione.colpiTotali,
+                                    colpiDritto: percDritti,
+                                    colpiRovescio: percRovesci,
+                                    battitoMedio: sessione.battitoMedio,
+                                    battitoMassimo: sessione.battitoMassimo
+                                )
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }

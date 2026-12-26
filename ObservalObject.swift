@@ -60,11 +60,18 @@ nonisolated enum CartelleSessioni {
     }
 }
 
+// Un valore di battito, con i secondi trascorsi dall'inizio della sessione
+nonisolated struct CampioneBattito: Codable, Sendable {
+    var secondi: Double
+    var bpm: Int
+}
+
 nonisolated struct RisultatoAnalisi: Sendable {
     var fine: Double
     var secondi: Double
     var dritto: Int
     var rovescio: Int
+    var battito: [CampioneBattito] = []
 }
 
 // Legge il CSV e conta i colpi con il modello
@@ -88,8 +95,15 @@ nonisolated enum AnalisiSessione {
         var assi = [[Double]](repeating: [], count: 6) // ax, ay, az, gx, gy, gz
         var primo: Double?
         var ultimo = 0.0
+        var battiti: [(timestamp: Double, bpm: Int)] = []
         for riga in contenuto.split(separator: "\n").dropFirst() {
             let colonne = riga.split(separator: ",")
+            if colonne.count == 3, colonne[0] == "bpm" {
+                if let ts = Double(colonne[1]), let bpm = Int(colonne[2]) {
+                    battiti.append((ts, bpm))
+                }
+                continue
+            }
             guard colonne.count >= 7, let ts = Double(colonne[0]) else { continue }
             if primo == nil { primo = ts }
             ultimo = ts
@@ -105,6 +119,9 @@ nonisolated enum AnalisiSessione {
         for i in 0..<stato.count { stato[i] = 0 }
 
         var risultato = RisultatoAnalisi(fine: ultimo, secondi: ultimo - inizioSessione, dritto: 0, rovescio: 0)
+        risultato.battito = battiti.map {
+            CampioneBattito(secondi: max(0, $0.timestamp - inizioSessione), bpm: $0.bpm)
+        }
 
         // ignoro una predizione se è uguale alla precedente ed è arrivata troppo "vicina" nel tempo:
         // tra due colpi identici deve passare almeno una finestra intera.
@@ -196,7 +213,7 @@ nonisolated final class ConnectivityManager: NSObject, WCSessionDelegate, @unche
         formatter.dateFormat = "dd/MM/yy HH:mm"
         let secondi = risultato.secondi
 
-        context.insert(SessionePadel(
+        let sessione = SessionePadel(
             orario: formatter.string(from: Date(timeIntervalSince1970: risultato.fine)),
             colpiTotali: risultato.dritto + risultato.rovescio,
             dritto: risultato.dritto,
@@ -204,7 +221,9 @@ nonisolated final class ConnectivityManager: NSObject, WCSessionDelegate, @unche
             durata: secondi < 60 ? "\(Int(secondi)) sec" : "\(Int(secondi / 60)) min",
             secondiTotali: secondi,
             nomeFile: nomeFile
-        ))
+        )
+        sessione.impostaBattito(risultato.battito)
+        context.insert(sessione)
         try context.save()
     }
 
@@ -237,6 +256,23 @@ class SessionePadel {
     var durata: String
     var secondiTotali: Double
     var nomeFile: String? // CSV di origine; nil per le sessioni salvate prima di questo campo
+    // Battito: nil per le sessioni senza misure, comprese quelle salvate prima di questi campi
+    var battitoMedio: Int?
+    var battitoMassimo: Int?
+    var datiBattito: Data? // [CampioneBattito] in JSON
+
+    var andamentoBattito: [CampioneBattito] {
+        guard let datiBattito else { return [] }
+        return (try? JSONDecoder().decode([CampioneBattito].self, from: datiBattito)) ?? []
+    }
+
+    func impostaBattito(_ campioni: [CampioneBattito]) {
+        guard !campioni.isEmpty else { return }
+        let valori = campioni.map(\.bpm)
+        battitoMedio = Int((Double(valori.reduce(0, +)) / Double(valori.count)).rounded())
+        battitoMassimo = valori.max()
+        datiBattito = try? JSONEncoder().encode(campioni)
+    }
 
     init(orario: String, colpiTotali: Int, dritto: Int, rovescio: Int, durata: String, secondiTotali: Double, nomeFile: String? = nil) {
         self.orario = orario

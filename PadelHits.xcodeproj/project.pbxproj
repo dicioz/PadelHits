@@ -358,7 +358,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = PadelHits;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "PadelHits usa una sessione di allenamento per continuare a registrare i sensori del Watch anche a schermo spento.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "PadelHits legge la frequenza cardiaca durante la partita per mostrarla e salvarla nella sessione.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "PadelHits usa una sessione di allenamento per continuare a registrare i sensori del Watch anche a schermo spento.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_FILE = WatchInfo.plist;
@@ -395,7 +395,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = PadelHits;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "PadelHits usa una sessione di allenamento per continuare a registrare i sensori del Watch anche a schermo spento.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "PadelHits legge la frequenza cardiaca durante la partita per mostrarla e salvarla nella sessione.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "PadelHits usa una sessione di allenamento per continuare a registrare i sensori del Watch anche a schermo spento.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_FILE = WatchInfo.plist;
