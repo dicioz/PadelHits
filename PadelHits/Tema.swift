@@ -2,18 +2,92 @@
 //  Tema.swift
 //  PadelHits
 //
-//  Colori e formati dello stile "campo", usati da tutte le schermate dell'iPhone.
+//  Colori, sfondo, blocchi e formati usati da tutte le schermate dell'iPhone.
 //
 
 import SwiftUI
 
 extension Color {
-    static let campo = Color(red: 0x14 / 255, green: 0x52 / 255, blue: 0xB8 / 255)
-    static let campoScuro = Color(red: 0x0A / 255, green: 0x23 / 255, blue: 0x58 / 255)
-    static let pallina = Color(red: 0xD7 / 255, green: 0xF2 / 255, blue: 0x3A / 255)
-    static let sfondo = Color(red: 0xEE / 255, green: 0xF2 / 255, blue: 0xF8 / 255)
-    static let testoTenue = Color(red: 0x55 / 255, green: 0x62 / 255, blue: 0x7A / 255)
-    static let cuore = Color(red: 0xD6 / 255, green: 0x26 / 255, blue: 0x3D / 255)
+    init(esadecimale: UInt32) {
+        self.init(red: Double(esadecimale >> 16 & 0xFF) / 255,
+                  green: Double(esadecimale >> 8 & 0xFF) / 255,
+                  blue: Double(esadecimale & 0xFF) / 255)
+    }
+
+    static let pallina = Color(esadecimale: 0xD4EC4A)
+    static let cuore = Color(esadecimale: 0xFF8E86)
+    static let blocco = Color(esadecimale: 0x0B2A66)
+    static let testoTenue = Color(esadecimale: 0xC6D6F7)
+}
+
+extension Font {
+    // Titoli e numeri: carattere di sistema, pesante e largo (segue il testo dinamico)
+    static func largo(_ stile: Font.TextStyle) -> Font {
+        .system(stile, weight: .heavy).width(.expanded)
+    }
+}
+
+// Il blu dell'icona, con due righe di campo appena visibili
+struct SfondoCampo: View {
+    var body: some View {
+        LinearGradient(stops: [
+            .init(color: Color(esadecimale: 0x1668E3), location: 0),
+            .init(color: Color(esadecimale: 0x10479F), location: 0.38),
+            .init(color: Color(esadecimale: 0x08245C), location: 1),
+        ], startPoint: .topLeading, endPoint: .bottomTrailing)
+        .overlay {
+            Canvas { contesto, dimensione in
+                var righe = Path()
+                righe.move(to: CGPoint(x: -20, y: dimensione.height * 0.72))
+                righe.addLine(to: CGPoint(x: dimensione.width + 20, y: dimensione.height * 0.64))
+                righe.move(to: CGPoint(x: dimensione.width * 0.5, y: dimensione.height * 0.68))
+                righe.addLine(to: CGPoint(x: dimensione.width * 0.6, y: dimensione.height + 20))
+                contesto.stroke(righe, with: .color(.white.opacity(0.1)), lineWidth: 3)
+            }
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    // Blocco scuro che contiene un gruppo di dati
+    func blocco() -> some View {
+        padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.blocco, in: RoundedRectangle(cornerRadius: 22))
+    }
+}
+
+// Un numero grande con la sua etichetta; il pallino lo collega ai fori della racchetta
+struct Dato: View {
+    let etichetta: String
+    let valore: String
+    var pallino: Color? = nil
+    var vuoto = false
+    var grande = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 7) {
+                if let pallino {
+                    Circle()
+                        .strokeBorder(pallino, lineWidth: vuoto ? 2 : 6)
+                        .frame(width: 12, height: 12)
+                }
+                Text(etichetta)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.testoTenue)
+            }
+            Text(valore)
+                .font(.largo(grande ? .title : .title3))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .accessibilityElement(children: .combine)
+    }
 }
 
 extension SessionePadel {
@@ -24,17 +98,30 @@ extension SessionePadel {
         return formatter
     }()
 
+    private static let italiano = Locale(identifier: "it_IT")
+
+    // Momento in cui è finita la partita (è quello salvato in "orario")
     var data: Date? { Self.lettore.date(from: orario) }
 
-    // es. "Sabato 26 dicembre"
-    var titoloGiorno: String {
-        guard let data else { return orario }
-        let testo = data.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "it_IT")))
-        return testo.prefix(1).uppercased() + testo.dropFirst()
+    var inizio: Date? { data?.addingTimeInterval(-secondiTotali) }
+
+    var giornoSettimana: String {
+        guard let inizio else { return orario }
+        return maiuscola(inizio.formatted(.dateTime.weekday(.wide).locale(Self.italiano)))
     }
 
-    var ora: String {
-        data?.formatted(.dateTime.hour().minute().locale(Locale(identifier: "it_IT"))) ?? ""
+    // es. "Sabato 26"
+    var giornoBreve: String {
+        guard let inizio else { return orario }
+        return "\(giornoSettimana) \(Calendar.current.component(.day, from: inizio))"
+    }
+
+    var mese: String {
+        inizio?.formatted(.dateTime.month(.wide).locale(Self.italiano)) ?? ""
+    }
+
+    var oraInizio: String {
+        inizio?.formatted(.dateTime.hour().minute().locale(Self.italiano)) ?? ""
     }
 
     // Percentuali intere che sommano a 100 (entrambe 0 se non ci sono colpi)
@@ -45,6 +132,10 @@ extension SessionePadel {
     var percentualeRovescio: Int {
         colpiTotali > 0 ? 100 - percentualeDritto : 0
     }
+
+    private func maiuscola(_ testo: String) -> String {
+        testo.prefix(1).uppercased() + testo.dropFirst()
+    }
 }
 
 func durataLeggibile(_ secondi: Double) -> String {
@@ -52,18 +143,4 @@ func durataLeggibile(_ secondi: Double) -> String {
     if totale >= 3600 { return "\(totale / 3600)h \(totale % 3600 / 60)m" }
     if totale >= 60 { return "\(totale / 60)m" }
     return "\(totale)s"
-}
-
-// Riquadro bianco che contiene una sessione o un gruppo di dati
-struct Riquadro: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white, in: RoundedRectangle(cornerRadius: 14))
-    }
-}
-
-extension View {
-    func riquadro() -> some View { modifier(Riquadro()) }
 }

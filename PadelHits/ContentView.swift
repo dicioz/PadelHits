@@ -15,63 +15,154 @@ struct ContentView: View {
         sessioni.sorted { ($0.data ?? .distantPast) > ($1.data ?? .distantPast) }
     }
 
-    private var riepilogo: String {
-        guard !sessioni.isEmpty else { return "Le tue sessioni" }
-        let colpi = sessioni.reduce(0) { $0 + $1.colpiTotali }
-        let secondi = sessioni.reduce(0.0) { $0 + $1.secondiTotali }
-        let partite = sessioni.count == 1 ? "1 sessione" : "\(sessioni.count) sessioni"
-        return "\(partite), \(colpi) colpi, \(durataLeggibile(secondi)) in campo"
-    }
-
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                intestazione
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("PadelHits")
+                        .font(.largo(.subheadline))
+                        .foregroundStyle(Color.pallina)
 
-                ScrollView {
-                    LazyVStack(spacing: 12) {
-                        if sessioni.isEmpty {
-                            Text("Avvia una registrazione dal Watch: a fine partita la trovi qui.")
-                                .foregroundStyle(Color.testoTenue)
-                                .riquadro()
+                    if let ultima = ordinate.first {
+                        Text(frase(ultima))
+                            .font(.largo(.title))
+                            .foregroundStyle(.white)
+
+                        totali
+
+                        NavigationLink {
+                            DettaglioSessioneView(sessione: ultima)
+                        } label: {
+                            inPrimoPiano(ultima)
                         }
-                        ForEach(ordinate) { sessione in
-                            NavigationLink {
-                                DettaglioSessioneView(sessione: sessione)
-                            } label: {
-                                SessionCard(sessione: sessione)
-                            }
-                            .buttonStyle(.plain)
+                        .buttonStyle(.plain)
+
+                        if ordinate.count > 1 {
+                            precedenti(di: ultima)
                         }
+                    } else {
+                        vuoto
                     }
-                    .padding(16)
                 }
+                .padding(20)
             }
-            .background(Color.sfondo)
-            .navigationTitle("Sessioni") // usato dal pulsante "indietro" del dettaglio
+            .background { SfondoCampo() }
+            .navigationTitle("Partite") // usato dal pulsante "indietro" del dettaglio
             .toolbar(.hidden, for: .navigationBar)
         }
-        .tint(.campo)
-        .preferredColorScheme(.light)
+        .tint(.white)
+        .preferredColorScheme(.dark)
     }
 
-    private var intestazione: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("PadelHits")
-                .font(.largeTitle.weight(.heavy))
-            Text(riepilogo)
-                .font(.subheadline)
-                .opacity(0.9)
+    // "Sabato hai colpito 312 palle." (con la data se è passata più di una settimana)
+    private func frase(_ sessione: SessionePadel) -> String {
+        let quando: String
+        if let inizio = sessione.inizio, Date().timeIntervalSince(inizio) < 6 * 24 * 3600 {
+            quando = sessione.giornoSettimana
+        } else {
+            quando = "\(sessione.giornoBreve) \(sessione.mese)"
         }
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 24)
-        .padding(.top, 12)
-        .padding(.bottom, 20)
-        .background(Color.campo.ignoresSafeArea(edges: .top))
-        .overlay(alignment: .bottom) {
-            Color.pallina.frame(height: 5)
+        switch sessione.colpiTotali {
+        case 0: return "\(quando) sei sceso in campo."
+        case 1: return "\(quando) hai colpito una palla."
+        default: return "\(quando) hai colpito \(sessione.colpiTotali) palle."
         }
+    }
+
+    private var totali: some View {
+        let colpi = sessioni.reduce(0) { $0 + $1.colpiTotali }
+        let secondi = sessioni.reduce(0.0) { $0 + $1.secondiTotali }
+
+        return HStack {
+            Dato(etichetta: sessioni.count == 1 ? "partita" : "partite", valore: "\(sessioni.count)", grande: false)
+            Spacer()
+            Dato(etichetta: "colpi", valore: "\(colpi)", grande: false)
+            Spacer()
+            Dato(etichetta: "in campo", valore: durataLeggibile(secondi), grande: false)
+        }
+        .blocco()
+    }
+
+    // La racchetta dell'ultima partita; toccandola si apre il dettaglio
+    private func inPrimoPiano(_ sessione: SessionePadel) -> some View {
+        HStack(spacing: 24) {
+            Racchetta(percentualeDritto: sessione.percentualeDritto)
+                .frame(maxWidth: 210)
+
+            VStack(alignment: .leading, spacing: 18) {
+                Dato(etichetta: "dritti", valore: "\(sessione.dritto)", pallino: .pallina)
+                Dato(etichetta: "rovesci", valore: "\(sessione.rovescio)", pallino: .white, vuoto: true)
+                if let medio = sessione.battitoMedio {
+                    Dato(etichetta: "bpm medi", valore: "\(medio)", pallino: .cuore)
+                }
+                Label("Dettagli", systemImage: "chevron.right")
+                    .labelStyle(.titleAndIcon)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.testoTenue)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 6)
+        .contentShape(Rectangle())
+    }
+
+    private func precedenti(di ultima: SessionePadel) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Partite precedenti")
+                .font(.largo(.subheadline))
+                .foregroundStyle(.white)
+                .padding(.bottom, 8)
+
+            ForEach(ordinate.dropFirst()) { sessione in
+                Divider().overlay(Color.white.opacity(0.15))
+                NavigationLink {
+                    DettaglioSessioneView(sessione: sessione)
+                } label: {
+                    riga(sessione)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .blocco()
+    }
+
+    private func riga(_ sessione: SessionePadel) -> some View {
+        HStack(spacing: 14) {
+            Racchetta(percentualeDritto: sessione.percentualeDritto, manico: false)
+                .frame(width: 40)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(sessione.giornoBreve) \(sessione.mese)")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                Text(sessione.battitoMedio.map { "\(durataLeggibile(sessione.secondiTotali)), \($0) bpm" }
+                     ?? durataLeggibile(sessione.secondiTotali))
+                    .font(.footnote)
+                    .foregroundStyle(Color.testoTenue)
+            }
+            Spacer()
+            Text("\(sessione.colpiTotali)")
+                .font(.largo(.title3))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .accessibilityLabel("\(sessione.colpiTotali) colpi")
+        }
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var vuoto: some View {
+        VStack(spacing: 24) {
+            Racchetta(percentualeDritto: 0)
+                .frame(maxWidth: 200)
+            Text("Avvia una registrazione dal Watch: a fine partita la trovi qui.")
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 32)
     }
 }
 

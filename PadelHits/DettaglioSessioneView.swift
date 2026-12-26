@@ -2,7 +2,7 @@
 //  DettaglioSessioneView.swift
 //  PadelHits
 //
-//  Dettaglio di una sessione: campo con i colpi, andamento del battito ed eliminazione.
+//  Dettaglio di una sessione: racchetta con i colpi, andamento del battito ed eliminazione.
 //
 
 import SwiftUI
@@ -18,34 +18,46 @@ struct DettaglioSessioneView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(sessione.titoloGiorno)
-                        .font(.title.weight(.heavy))
-                        .foregroundStyle(Color.campoScuro)
-                    Text("\(sessione.ora), \(durataLeggibile(sessione.secondiTotali)), \(sessione.colpiTotali) colpi")
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(sessione.giornoBreve)
+                        .font(.largo(.largeTitle))
+                        .foregroundStyle(.white)
+                    Text("\(sessione.mese), dalle \(sessione.oraInizio) per \(durataLeggibile(sessione.secondiTotali))")
                         .font(.subheadline)
                         .foregroundStyle(Color.testoTenue)
                 }
+                .padding(.horizontal, 6)
 
-                CampoColpi(sessione: sessione)
+                Racchetta(percentualeDritto: sessione.percentualeDritto)
+                    .frame(maxWidth: 200)
+                    .frame(maxWidth: .infinity)
+
+                HStack {
+                    Dato(etichetta: "rovesci, \(sessione.percentualeRovescio)%", valore: "\(sessione.rovescio)", pallino: .white, vuoto: true)
+                    Spacer()
+                    Dato(etichetta: "dritti, \(sessione.percentualeDritto)%", valore: "\(sessione.dritto)", pallino: .pallina)
+                }
+                .blocco()
 
                 battito
-
-                Button("Elimina sessione", role: .destructive) {
-                    confermaEliminazione = true
-                }
-                .font(.body.weight(.semibold))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
             }
             .padding(20)
         }
-        .background(Color.sfondo)
+        .background { SfondoCampo() }
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Eliminare questa sessione?", isPresented: $confermaEliminazione, titleVisibility: .visible) {
-            Button("Elimina", role: .destructive, action: elimina)
-            Button("Annulla", role: .cancel) {}
+        .toolbarBackground(.hidden, for: .navigationBar)
+        // I pulsanti della barra di sistema sono in Liquid Glass
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Elimina sessione", systemImage: "trash") {
+                    confermaEliminazione = true
+                }
+                .confirmationDialog("Eliminare questa sessione?", isPresented: $confermaEliminazione, titleVisibility: .visible) {
+                    Button("Elimina", role: .destructive, action: elimina)
+                    Button("Annulla", role: .cancel) {}
+                }
+            }
         }
     }
 
@@ -58,10 +70,10 @@ struct DettaglioSessioneView: View {
 
     @ViewBuilder
     private var battito: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Battito")
-                .font(.headline)
-                .foregroundStyle(Color.campoScuro)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Il tuo cuore")
+                .font(.largo(.subheadline))
+                .foregroundStyle(.white)
             if let medio = sessione.battitoMedio, let massimo = sessione.battitoMassimo {
                 Text("media \(medio), massimo \(massimo) bpm")
                     .font(.subheadline)
@@ -73,21 +85,38 @@ struct DettaglioSessioneView: View {
                     .foregroundStyle(Color.testoTenue)
             }
         }
-        .riquadro()
+        .blocco()
     }
 
     private func grafico(_ campioni: [CampioneBattito], massimo: Int) -> some View {
         let minimo = campioni.map(\.bpm).min() ?? massimo
+        let fondo = minimo - 10
+        let picco = campioni.first { $0.bpm == massimo }
 
-        return Chart(campioni.indices, id: \.self) { i in
-            LineMark(
-                x: .value("Minuti", campioni[i].secondi / 60),
-                y: .value("bpm", campioni[i].bpm)
-            )
-            .foregroundStyle(Color.cuore)
+        return Chart {
+            ForEach(campioni.indices, id: \.self) { i in
+                AreaMark(
+                    x: .value("Minuti", campioni[i].secondi / 60),
+                    yStart: .value("Base", fondo),
+                    yEnd: .value("bpm", campioni[i].bpm)
+                )
+                .foregroundStyle(Color.cuore.opacity(0.16))
+                LineMark(
+                    x: .value("Minuti", campioni[i].secondi / 60),
+                    y: .value("bpm", campioni[i].bpm)
+                )
+                .foregroundStyle(Color.cuore)
+            }
+            if let picco {
+                PointMark(
+                    x: .value("Minuti", picco.secondi / 60),
+                    y: .value("bpm", picco.bpm)
+                )
+                .foregroundStyle(Color.pallina)
+            }
         }
-        .chartYScale(domain: (minimo - 10)...(massimo + 10))
+        .chartYScale(domain: fondo...(massimo + 10))
         .chartXAxisLabel("minuti")
-        .frame(height: 200)
+        .frame(height: 160)
     }
 }
