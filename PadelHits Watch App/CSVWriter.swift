@@ -46,6 +46,12 @@ nonisolated final class CSVWriter: @unchecked Sendable {
         buffer += "bpm,\(timestamp),\(bpm)\n"
     }
 
+    // Regole, punti e annullamenti: righe di testo che l'iPhone rilegge in ordine
+    func aggiungiRiga(_ riga: String) {
+        buffer += riga + "\n"
+        scarica()
+    }
+
     private func scarica() {
         guard !buffer.isEmpty else { return }
         do {

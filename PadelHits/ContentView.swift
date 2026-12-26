@@ -10,6 +10,8 @@ import SwiftData
 struct ContentView: View {
     @Query private var sessioni: [SessionePadel] // se il database cambia, la UI si aggiorna
 
+    @State private var mostraRegole = false
+
     // La più recente in cima
     private var ordinate: [SessionePadel] {
         sessioni.sorted { ($0.data ?? .distantPast) > ($1.data ?? .distantPast) }
@@ -19,9 +21,14 @@ struct ContentView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("PadelHits")
-                        .font(.largo(.subheadline))
-                        .foregroundStyle(Color.pallina)
+                    HStack {
+                        Text("PadelHits")
+                            .font(.largo(.subheadline))
+                            .foregroundStyle(Color.pallina)
+                        Spacer()
+                        Button("Regole") { mostraRegole = true }
+                            .buttonStyle(.glass)
+                    }
 
                     if let ultima = ordinate.first {
                         Text(frase(ultima))
@@ -49,6 +56,7 @@ struct ContentView: View {
             .background { SfondoCampo() }
             .navigationTitle("Partite") // usato dal pulsante "indietro" del dettaglio
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $mostraRegole) { RegoleView() }
         }
         .tint(.white)
         .preferredColorScheme(.dark)
@@ -140,6 +148,11 @@ struct ContentView: View {
                      ?? durataLeggibile(sessione.secondiTotali))
                     .font(.footnote)
                     .foregroundStyle(Color.testoTenue)
+                if let risultato = sessione.punteggio?.risultato, !risultato.isEmpty {
+                    Text(risultato)
+                        .font(.footnote.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.white)
+                }
             }
             Spacer()
             Text("\(sessione.colpiTotali)")

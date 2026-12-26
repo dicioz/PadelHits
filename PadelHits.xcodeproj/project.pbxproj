@@ -13,7 +13,9 @@
 		8C276533300274990048802C /* PadelhitsModel.mlmodel in Sources */ = {isa = PBXBuildFile; fileRef = 8C276531300274990048802C /* PadelhitsModel.mlmodel */; };
 		8C4976E53002506600DF6D74 /* ObservalObject.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C4976E33002505D00DF6D74 /* ObservalObject.swift */; };
 		AA11000000000000000000A2 /* Racchetta.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11000000000000000000A1 /* Racchetta.swift */; };
+		AA22000000000000000000A2 /* Punteggio.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA22000000000000000000A1 /* Punteggio.swift */; };
 		AA11000000000000000000A3 /* Racchetta.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11000000000000000000A1 /* Racchetta.swift */; };
+		AA22000000000000000000A3 /* Punteggio.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA22000000000000000000A1 /* Punteggio.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -46,6 +48,7 @@
 		8C276531300274990048802C /* PadelhitsModel.mlmodel */ = {isa = PBXFileReference; lastKnownFileType = file.mlmodel; path = PadelhitsModel.mlmodel; sourceTree = "<group>"; };
 		8C4976E33002505D00DF6D74 /* ObservalObject.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObservalObject.swift; sourceTree = "<group>"; };
 		AA11000000000000000000A1 /* Racchetta.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Racchetta.swift; sourceTree = "<group>"; };
+		AA22000000000000000000A1 /* Punteggio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Punteggio.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -86,6 +89,7 @@
 				6B3865BC2F7533C700F797BB /* PadelHits Watch App */,
 				8C4976E33002505D00DF6D74 /* ObservalObject.swift */,
 				AA11000000000000000000A1 /* Racchetta.swift */,
+				AA22000000000000000000A1 /* Punteggio.swift */,
 				8C276531300274990048802C /* PadelhitsModel.mlmodel */,
 				6B3865AC2F7533C500F797BB /* Products */,
 			);
@@ -211,6 +215,7 @@
 			files = (
 				8C27652C3002608A0048802C /* ObservalObject.swift in Sources */,
 				AA11000000000000000000A2 /* Racchetta.swift in Sources */,
+				AA22000000000000000000A2 /* Punteggio.swift in Sources */,
 				8C276532300274990048802C /* PadelhitsModel.mlmodel in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -222,6 +227,7 @@
 				8C276533300274990048802C /* PadelhitsModel.mlmodel in Sources */,
 				8C4976E53002506600DF6D74 /* ObservalObject.swift in Sources */,
 				AA11000000000000000000A3 /* Racchetta.swift in Sources */,
+				AA22000000000000000000A3 /* Punteggio.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

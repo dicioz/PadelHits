@@ -38,10 +38,14 @@ nonisolated final class WatchConnectivityManager: NSObject, WCSessionDelegate, @
         inviaInSospeso()
     }
 
-    // L'iPhone manda la quota di dritti dell'ultima partita, per la racchetta
+    // L'iPhone manda le regole del punteggio e la quota di dritti dell'ultima partita
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        guard let percentuale = applicationContext["percentualeDritto"] as? Int else { return }
-        UserDefaults.standard.set(percentuale, forKey: "percentualeDritto")
+        if let percentuale = applicationContext["percentualeDritto"] as? Int {
+            UserDefaults.standard.set(percentuale, forKey: "percentualeDritto")
+        }
+        if let regole = applicationContext[RegolePartita.chiave] as? Data {
+            UserDefaults.standard.set(regole, forKey: RegolePartita.chiave)
+        }
     }
 
     // L'iPhone conferma di aver salvato il file: solo ora lo cancello dal Watch.

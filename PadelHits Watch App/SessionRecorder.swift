@@ -9,6 +9,7 @@ import Foundation
 import WatchConnectivity
 import Combine
 import CoreMotion
+import WatchKit
 
 final class SessionRecorder: ObservableObject {
     static let shared = SessionRecorder()
@@ -19,6 +20,9 @@ final class SessionRecorder: ObservableObject {
     @Published private(set) var inizio = Date()
     @Published private(set) var statusMessage = "Pronto"
     @Published private(set) var fileInAttesa: [URL] = []
+    @Published private(set) var punteggio = Punteggio(regole: RegolePartita())
+
+    private var punti: [Bool] = [] // true = punto nostro
 
     private let motion = CMMotionManager() // per accedere ai sensori
     private let updateInterval = 1.0 / 50.0 // ottengo 50 campioni al secondo
@@ -61,6 +65,12 @@ final class SessionRecorder: ObservableObject {
         ultimoBattito = inizio.timeIntervalSince1970
         isRecording = true
         statusMessage = "Registrazione..."
+
+        // Le regole restano queste fino alla fine, anche se sull'iPhone cambiano
+        let regole = RegolePartita.salvate
+        punti = []
+        punteggio = Punteggio(regole: regole)
+        coda.addOperation { @Sendable in writer.aggiungiRiga(regole.rigaCSV) }
 
         // Avvia la workout session così i sensori continuano anche a schermo spento/AOD
         WorkoutSessionManager.shared.start()
@@ -107,6 +117,33 @@ final class SessionRecorder: ObservableObject {
         ultimoBattito = timestamp
         battito = bpm
         coda.addOperation { @Sendable in writer.aggiungiBattito(bpm, timestamp: timestamp) }
+    }
+
+    func segnaPunto(nostro: Bool) {
+        guard isRecording, punteggio.vincitore == nil else { return }
+        let prima = punteggio
+        punti.append(nostro)
+        punteggio.segna(nostro: nostro)
+        scriviRiga("punto,\(Date().timeIntervalSince1970),\(nostro ? 0 : 1)")
+
+        // Vibrazione diversa per noi, per loro e quando si chiude un game
+        let gameChiuso = punteggio.game != prima.game || punteggio.setChiusi != prima.setChiusi
+        WKInterfaceDevice.current().play(gameChiuso ? .success : (nostro ? .directionUp : .directionDown))
+    }
+
+    func annullaPunto() {
+        guard isRecording, !punti.isEmpty else { return }
+        punti.removeLast()
+        punteggio = Punteggio(regole: punteggio.regole, punti: punti)
+        scriviRiga("annulla,\(Date().timeIntervalSince1970)")
+        WKInterfaceDevice.current().play(.retry)
+    }
+
+    var puoAnnullare: Bool { !punti.isEmpty }
+
+    private func scriviRiga(_ riga: String) {
+        guard let writer = writer else { return }
+        coda.addOperation { @Sendable in writer.aggiungiRiga(riga) }
     }
 
     func aggiornaFile() {

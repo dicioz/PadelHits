@@ -72,6 +72,7 @@ nonisolated struct RisultatoAnalisi: Sendable {
     var dritto: Int
     var rovescio: Int
     var battito: [CampioneBattito] = []
+    var partita: PartitaSegnata? // nil se non è stato segnato nessun punto
 }
 
 // Legge il CSV e conta i colpi con il modello
@@ -96,8 +97,22 @@ nonisolated enum AnalisiSessione {
         var primo: Double?
         var ultimo = 0.0
         var battiti: [(timestamp: Double, bpm: Int)] = []
+        var regole = RegolePartita()
+        var punti: [Bool] = []
         for riga in contenuto.split(separator: "\n").dropFirst() {
             let colonne = riga.split(separator: ",")
+            if let lette = RegolePartita(colonne: colonne) {
+                regole = lette
+                continue
+            }
+            if colonne.first == "punto" {
+                if colonne.count == 3 { punti.append(colonne[2] == "0") }
+                continue
+            }
+            if colonne.first == "annulla" {
+                _ = punti.popLast()
+                continue
+            }
             if colonne.count == 3, colonne[0] == "bpm" {
                 if let ts = Double(colonne[1]), let bpm = Int(colonne[2]) {
                     battiti.append((ts, bpm))
@@ -119,6 +134,9 @@ nonisolated enum AnalisiSessione {
         for i in 0..<stato.count { stato[i] = 0 }
 
         var risultato = RisultatoAnalisi(fine: ultimo, secondi: ultimo - inizioSessione, dritto: 0, rovescio: 0)
+        if !punti.isEmpty {
+            risultato.partita = PartitaSegnata(regole: regole, punti: punti)
+        }
         risultato.battito = battiti.map {
             CampioneBattito(secondi: max(0, $0.timestamp - inizioSessione), bpm: $0.bpm)
         }
@@ -223,19 +241,24 @@ nonisolated final class ConnectivityManager: NSObject, WCSessionDelegate, @unche
             nomeFile: nomeFile
         )
         sessione.impostaBattito(risultato.battito)
+        sessione.datiPunteggio = risultato.partita.flatMap { try? JSONEncoder().encode($0) }
         context.insert(sessione)
         try context.save()
-        shared.inviaUltimaAlWatch()
+        shared.aggiornaWatch()
     }
 
-    // Il Watch disegna la racchetta con i dritti dell'ultima partita: conta solo l'ultimo valore inviato
+    // Al Watch vanno le regole del punteggio e i dritti dell'ultima partita (per la racchetta).
+    // Conta solo l'ultimo invio, quindi vanno sempre insieme; arrivano anche se il Watch ora è spento.
     @MainActor
-    func inviaUltimaAlWatch() {
+    func aggiornaWatch() {
         guard WCSession.isSupported(), WCSession.default.activationState == .activated,
               let sessioni = try? Archivio.container.mainContext.fetch(FetchDescriptor<SessionePadel>())
         else { return }
         let ultima = sessioni.max { ($0.data ?? .distantPast) < ($1.data ?? .distantPast) }
-        try? WCSession.default.updateApplicationContext(["percentualeDritto": ultima?.percentualeDritto ?? 0])
+        try? WCSession.default.updateApplicationContext([
+            "percentualeDritto": ultima?.percentualeDritto ?? 0,
+            RegolePartita.chiave: RegolePartita.salvate.dati,
+        ])
     }
 
     // avviata quando l'iPhone ha scaricato il file dal Watch
@@ -253,7 +276,7 @@ nonisolated final class ConnectivityManager: NSObject, WCSessionDelegate, @unche
 
     // MARK: - Delegati Obbligatori
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        Task { @MainActor in self.inviaUltimaAlWatch() }
+        Task { @MainActor in self.aggiornaWatch() }
     }
     func sessionDidBecomeInactive(_ session: WCSession) {}
     func sessionDidDeactivate(_ session: WCSession) { WCSession.default.activate() }
@@ -273,6 +296,11 @@ class SessionePadel {
     var battitoMedio: Int?
     var battitoMassimo: Int?
     var datiBattito: Data? // [CampioneBattito] in JSON
+    var datiPunteggio: Data? // PartitaSegnata in JSON, nil se non è stato segnato il punteggio
+
+    var punteggio: Punteggio? {
+        datiPunteggio.flatMap { try? JSONDecoder().decode(PartitaSegnata.self, from: $0) }?.punteggio
+    }
 
     var andamentoBattito: [CampioneBattito] {
         guard let datiBattito else { return [] }

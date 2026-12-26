@@ -40,6 +40,10 @@ struct DettaglioSessioneView: View {
                 }
                 .blocco()
 
+                if let punteggio = sessione.punteggio {
+                    risultato(punteggio)
+                }
+
                 battito
             }
             .padding(20)
@@ -66,7 +70,25 @@ struct DettaglioSessioneView: View {
         dismiss()
         context.delete(sessione)
         try? context.save()
-        ConnectivityManager.shared.inviaUltimaAlWatch()
+        ConnectivityManager.shared.aggiornaWatch()
+    }
+
+    private func risultato(_ punteggio: Punteggio) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(punteggio.vincitore.map { $0 == 0 ? "Partita vinta" : "Partita persa" } ?? "Risultato")
+                .font(.largo(.subheadline))
+                .foregroundStyle(.white)
+            // Prima i nostri game, poi i loro
+            Text(punteggio.risultato.isEmpty ? "Nessun game concluso" : punteggio.risultato)
+                .font(.largo(.title))
+                .monospacedDigit()
+                .foregroundStyle(punteggio.vincitore == 0 ? Color.pallina : .white)
+                .minimumScaleFactor(0.5)
+            Text(punteggio.regole.riassunto)
+                .font(.footnote)
+                .foregroundStyle(Color.testoTenue)
+        }
+        .blocco()
     }
 
     @ViewBuilder
