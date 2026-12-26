@@ -35,18 +35,18 @@ struct ContentView: View {
                             .font(.largo(.title))
                             .foregroundStyle(.white)
 
+                        VStack(alignment: .leading, spacing: 8) {
+                            intestazione("Ultima partita", dettaglio: "\(ultima.giornoBreve), \(ultima.oraInizio)")
+                            NavigationLink {
+                                DettaglioSessioneView(sessione: ultima)
+                            } label: {
+                                inPrimoPiano(ultima)
+                            }
+                            .buttonStyle(.plain)
+                        }
+
                         totali
-
-                        NavigationLink {
-                            DettaglioSessioneView(sessione: ultima)
-                        } label: {
-                            inPrimoPiano(ultima)
-                        }
-                        .buttonStyle(.plain)
-
-                        if ordinate.count > 1 {
-                            precedenti(di: ultima)
-                        }
+                        tutte
                     } else {
                         vuoto
                     }
@@ -77,16 +77,37 @@ struct ContentView: View {
         }
     }
 
+    private func intestazione(_ titolo: String, dettaglio: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(titolo)
+                .font(.largo(.subheadline))
+                .foregroundStyle(.white)
+            Spacer()
+            Text(dettaglio)
+                .font(.footnote)
+                .foregroundStyle(Color.testoTenue)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    // La somma di tutte le partite salvate
     private var totali: some View {
         let colpi = sessioni.reduce(0) { $0 + $1.colpiTotali }
         let secondi = sessioni.reduce(0.0) { $0 + $1.secondiTotali }
 
-        return HStack {
-            Dato(etichetta: sessioni.count == 1 ? "partita" : "partite", valore: "\(sessioni.count)", grande: false)
-            Spacer()
-            Dato(etichetta: "colpi", valore: "\(colpi)", grande: false)
-            Spacer()
-            Dato(etichetta: "in campo", valore: durataLeggibile(secondi), grande: false)
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("In totale")
+                .font(.largo(.subheadline))
+                .foregroundStyle(.white)
+                .accessibilityAddTraits(.isHeader)
+            HStack {
+                Dato(etichetta: sessioni.count == 1 ? "partita" : "partite", valore: "\(sessioni.count)", grande: false)
+                Spacer()
+                Dato(etichetta: "colpi", valore: "\(colpi)", grande: false)
+                Spacer()
+                Dato(etichetta: "in campo", valore: durataLeggibile(secondi), grande: false)
+            }
         }
         .blocco()
     }
@@ -114,14 +135,15 @@ struct ContentView: View {
         .contentShape(Rectangle())
     }
 
-    private func precedenti(di ultima: SessionePadel) -> some View {
+    // Comprende anche l'ultima, così i conti di "In totale" tornano a colpo d'occhio
+    private var tutte: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Partite precedenti")
+            Text("Tutte le partite")
                 .font(.largo(.subheadline))
                 .foregroundStyle(.white)
                 .padding(.bottom, 8)
 
-            ForEach(ordinate.dropFirst()) { sessione in
+            ForEach(ordinate) { sessione in
                 Divider().overlay(Color.white.opacity(0.15))
                 NavigationLink {
                     DettaglioSessioneView(sessione: sessione)
@@ -144,8 +166,9 @@ struct ContentView: View {
                 Text("\(sessione.giornoBreve) \(sessione.mese)")
                     .font(.headline)
                     .foregroundStyle(.white)
-                Text(sessione.battitoMedio.map { "\(durataLeggibile(sessione.secondiTotali)), \($0) bpm" }
-                     ?? durataLeggibile(sessione.secondiTotali))
+                Text([sessione.oraInizio, durataLeggibile(sessione.secondiTotali), sessione.battitoMedio.map { "\($0) bpm" }]
+                    .compactMap { $0 }
+                    .joined(separator: ", "))
                     .font(.footnote)
                     .foregroundStyle(Color.testoTenue)
                 if let risultato = sessione.punteggio?.risultato, !risultato.isEmpty {
