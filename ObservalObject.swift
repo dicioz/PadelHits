@@ -225,6 +225,17 @@ nonisolated final class ConnectivityManager: NSObject, WCSessionDelegate, @unche
         sessione.impostaBattito(risultato.battito)
         context.insert(sessione)
         try context.save()
+        shared.inviaUltimaAlWatch()
+    }
+
+    // Il Watch disegna la racchetta con i dritti dell'ultima partita: conta solo l'ultimo valore inviato
+    @MainActor
+    func inviaUltimaAlWatch() {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated,
+              let sessioni = try? Archivio.container.mainContext.fetch(FetchDescriptor<SessionePadel>())
+        else { return }
+        let ultima = sessioni.max { ($0.data ?? .distantPast) < ($1.data ?? .distantPast) }
+        try? WCSession.default.updateApplicationContext(["percentualeDritto": ultima?.percentualeDritto ?? 0])
     }
 
     // avviata quando l'iPhone ha scaricato il file dal Watch
@@ -241,7 +252,9 @@ nonisolated final class ConnectivityManager: NSObject, WCSessionDelegate, @unche
     }
 
     // MARK: - Delegati Obbligatori
-    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {}
+    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        Task { @MainActor in self.inviaUltimaAlWatch() }
+    }
     func sessionDidBecomeInactive(_ session: WCSession) {}
     func sessionDidDeactivate(_ session: WCSession) { WCSession.default.activate() }
 }

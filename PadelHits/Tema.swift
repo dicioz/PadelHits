@@ -7,19 +7,6 @@
 
 import SwiftUI
 
-extension Color {
-    init(esadecimale: UInt32) {
-        self.init(red: Double(esadecimale >> 16 & 0xFF) / 255,
-                  green: Double(esadecimale >> 8 & 0xFF) / 255,
-                  blue: Double(esadecimale & 0xFF) / 255)
-    }
-
-    static let pallina = Color(esadecimale: 0xD4EC4A)
-    static let cuore = Color(esadecimale: 0xFF8E86)
-    static let blocco = Color(esadecimale: 0x0B2A66)
-    static let testoTenue = Color(esadecimale: 0xC6D6F7)
-}
-
 extension Font {
     // Titoli e numeri: carattere di sistema, pesante e largo (segue il testo dinamico)
     static func largo(_ stile: Font.TextStyle) -> Font {

@@ -66,6 +66,7 @@ struct DettaglioSessioneView: View {
         dismiss()
         context.delete(sessione)
         try? context.save()
+        ConnectivityManager.shared.inviaUltimaAlWatch()
     }
 
     @ViewBuilder
