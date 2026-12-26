@@ -135,7 +135,8 @@ nonisolated enum AnalisiSessione {
 
         var risultato = RisultatoAnalisi(fine: ultimo, secondi: ultimo - inizioSessione, dritto: 0, rovescio: 0)
         if !punti.isEmpty {
-            risultato.partita = PartitaSegnata(regole: regole, punti: punti)
+            risultato.partita = PartitaSegnata(regole: regole, punti: punti,
+                                               secondi: Film.orariPunti(csv: contenuto))
         }
         risultato.battito = battiti.map {
             CampioneBattito(secondi: max(0, $0.timestamp - inizioSessione), bpm: $0.bpm)
@@ -298,8 +299,32 @@ class SessionePadel {
     var datiBattito: Data? // [CampioneBattito] in JSON
     var datiPunteggio: Data? // PartitaSegnata in JSON, nil se non è stato segnato il punteggio
 
-    var punteggio: Punteggio? {
-        datiPunteggio.flatMap { try? JSONDecoder().decode(PartitaSegnata.self, from: $0) }?.punteggio
+    var partita: PartitaSegnata? {
+        datiPunteggio.flatMap { try? JSONDecoder().decode(PartitaSegnata.self, from: $0) }
+    }
+
+    var punteggio: Punteggio? { partita?.punteggio }
+
+    // Il film ha qualcosa da raccontare solo con il punteggio o con il battito
+    var haFilm: Bool { datiPunteggio != nil || datiBattito != nil }
+
+    // Le partite salvate prima del film non hanno l'orario dei punti: lo rileggo dal CSV
+    @MainActor
+    func preparaFilm() -> Film {
+        var partita = partita
+        if let salvata = partita, salvata.secondi == nil, let nomeFile,
+           let csv = try? String(contentsOf: CartelleSessioni.documenti.appendingPathComponent(nomeFile), encoding: .utf8) {
+            let orari = Film.orariPunti(csv: csv)
+            if orari.count == salvata.punti.count {
+                partita?.secondi = orari
+                datiPunteggio = partita.flatMap { try? JSONEncoder().encode($0) }
+                try? modelContext?.save()
+            }
+        }
+        return Film(durata: secondiTotali,
+                    battito: andamentoBattito.map { Film.Battito(secondi: $0.secondi, bpm: $0.bpm) },
+                    partita: partita.map { ($0.regole, $0.punti) },
+                    secondi: partita?.secondi ?? [])
     }
 
     var andamentoBattito: [CampioneBattito] {

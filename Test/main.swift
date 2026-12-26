@@ -1,5 +1,5 @@
 // Verifica delle regole del punteggio, senza Xcode:
-//   swiftc Punteggio.swift Test/main.swift -o /tmp/test_punteggio && /tmp/test_punteggio
+//   swiftc Punteggio.swift PadelHits/Film.swift Test/main.swift -o /tmp/test_punteggio && /tmp/test_punteggio
 
 import Foundation
 
@@ -115,6 +115,32 @@ verifica(p.vincitore == nil && p.setChiusi.count == 5, "set senza limite")
 let r = regole { $0.parita = .starPoint; $0.numeroSet = 5 }
 verifica(RegolePartita(colonne: r.rigaCSV.split(separator: ",")) == r, "riga CSV")
 verifica(RegolePartita.leggi(r.dati) == r, "JSON")
+
+// Film della partita
+let csv = "timestamp,ax,ay,az,gx,gy,gz\nregole,puntoDeOro,6,tieBreak,3,normale\n100.0,0,0,0,0,0,0\npunto,110,0\npunto,120,1\nannulla,121\nbpm,122,130\npunto,130,0\n"
+verifica(Film.orariPunti(csv: csv) == [10, 30], "orari dei punti")
+
+// Set vinto 6-0 (un punto ogni 10 secondi), poi 6-4 per loro
+var puntiFilm: [Bool] = Array(repeating: true, count: 24)
+for _ in 0..<4 { puntiFilm += Array(repeating: true, count: 4) + Array(repeating: false, count: 4) }
+puntiFilm += Array(repeating: false, count: 8)
+let orari = puntiFilm.indices.map { Double($0 + 1) * 10 }
+let battiti = (0..<70).map { Film.Battito(secondi: Double($0) * 10, bpm: $0 == 33 ? 170 : 120) }
+let film = Film(durata: 700, battito: battiti, partita: (regole(), puntiFilm), secondi: orari)
+verifica(film.game.count == 16 && film.setFiniti.count == 2, "game e set del film")
+verifica(film.risultato == "6-0  4-6" && film.vincitore == nil, "risultato del film")
+verifica(film.momenti.first?.secondi == 0 && film.momenti.last?.secondi == 700, "inizio e fine")
+verifica(film.momenti.contains { $0.frase == "Primo set vostro, 6-0." }, "frase del set")
+verifica(film.momenti.contains { $0.frase.contains("170") }, "battito massimo")
+verifica(film.momenti.count <= Film.massimoMomenti, "non troppi momenti")
+verifica(zip(film.momenti, film.momenti.dropFirst()).allSatisfy { $0.secondi < $1.secondi }, "momenti in ordine")
+verifica(film.bpm(a: 335) == 170 && film.bpm(a: 340) == 120, "battito in un istante")
+verifica(film.punteggio(a: 45)?.game == [1, 0], "punteggio in un istante")
+
+let senzaOrari = Film(durata: 700, battito: battiti, partita: (regole(), puntiFilm), secondi: [])
+verifica(senzaOrari.punteggio(a: 100) == nil && senzaOrari.momenti.count == 3, "senza orari resta il battito")
+let soloPunti = Film(durata: 700, battito: [], partita: (regole(), puntiFilm), secondi: orari)
+verifica(soloPunti.bpm(a: 100) == nil && soloPunti.massimo == nil, "senza battito")
 
 print(errori == 0 ? "Tutto a posto" : "\(errori) errori")
 exit(errori == 0 ? 0 : 1)

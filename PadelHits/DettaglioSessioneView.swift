@@ -15,6 +15,12 @@ struct DettaglioSessioneView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var confermaEliminazione = false
+    @State private var film: FilmDaVedere?
+
+    private struct FilmDaVedere: Identifiable {
+        let id = UUID()
+        let film: Film
+    }
 
     var body: some View {
         ScrollView {
@@ -44,11 +50,25 @@ struct DettaglioSessioneView: View {
                     risultato(punteggio)
                 }
 
+                if sessione.haFilm {
+                    Button {
+                        film = FilmDaVedere(film: sessione.preparaFilm())
+                    } label: {
+                        Label("Rivivi la partita", systemImage: "play.fill")
+                            .font(.headline)
+                            .foregroundStyle(Color.blocco)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .background(Color.pallina, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 battito
             }
             .padding(20)
         }
         .background { SfondoCampo() }
+        .fullScreenCover(item: $film) { FilmView(film: $0.film) }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         // I pulsanti della barra di sistema sono in Liquid Glass

@@ -202,6 +202,8 @@ nonisolated struct Punteggio: Sendable {
 nonisolated struct PartitaSegnata: Codable, Sendable {
     var regole: RegolePartita
     var punti: [Bool] // true = punto nostro
+    // Quando è stato segnato ogni punto, dall'inizio; nil per le partite salvate prima
+    var secondi: [Double]? = nil
 
     var punteggio: Punteggio { Punteggio(regole: regole, punti: punti) }
 }
