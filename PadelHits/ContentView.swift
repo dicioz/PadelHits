@@ -6,104 +6,76 @@
 
 import SwiftUI
 import SwiftData
-struct ContentView: View {
-    @Query var storicoSessioniDB: [SessionePadel] // ottengo tuttti i record si sessionPadel salvati, se db cambia, ui si aggiorna
-    var colpiTotali: Int {
-        storicoSessioniDB.reduce(0) { totaleParziale, sessione in
-                totaleParziale + sessione.colpiTotali
-        }
-    }
-    var tempoGiocatoFormattato: String {
-        // Raccogliamo tutti i secondi dalle sessioni nello storico
-        let secondiComplessivi = storicoSessioniDB.reduce(0.0) { $0 + $1.secondiTotali } //reduce somma i valori all'intenro dell'array velocemente
-        // Convertiamo in interi (coerente con il resto del codice che usa Int())
-        let secondiTotali = Int(secondiComplessivi)
 
-        if secondiTotali >= 3600 {
-            // Da 1 ora in su: mostriamo ore e minuti (es. "1h 23m")
-            let ore = secondiTotali / 3600
-            let minuti = (secondiTotali % 3600) / 60
-            return "\(ore)h \(minuti)m"
-        } else if secondiTotali >= 60 {
-            // Da 1 minuto a meno di 1 ora: minuti e secondi (es. "23m 45s")
-            let minuti = secondiTotali / 60
-            let secondi = secondiTotali % 60
-            return "\(minuti)m \(secondi)s"
-        } else {
-            // Meno di 1 minuto: solo secondi (es. "45s")
-            return "\(secondiTotali)s"
-        }
+struct ContentView: View {
+    @Query private var sessioni: [SessionePadel] // se il database cambia, la UI si aggiorna
+
+    // La più recente in cima
+    private var ordinate: [SessionePadel] {
+        sessioni.sorted { ($0.data ?? .distantPast) > ($1.data ?? .distantPast) }
     }
-    
-    
+
+    private var riepilogo: String {
+        guard !sessioni.isEmpty else { return "Le tue sessioni" }
+        let colpi = sessioni.reduce(0) { $0 + $1.colpiTotali }
+        let secondi = sessioni.reduce(0.0) { $0 + $1.secondiTotali }
+        let partite = sessioni.count == 1 ? "1 sessione" : "\(sessioni.count) sessioni"
+        return "\(partite), \(colpi) colpi, \(durataLeggibile(secondi)) in campo"
+    }
+
     var body: some View {
         NavigationStack {
-            elenco
-                .toolbar(.hidden, for: .navigationBar)
-        }
-    }
+            VStack(spacing: 0) {
+                intestazione
 
-    private var elenco: some View {
-        VStack (alignment: .leading, spacing: 4){
-            VStack (alignment: .leading, spacing: 4){
-                Text("PadelHits")
-                    .font(.title)
-                    .padding(.horizontal, 16)
-                    .fontWeight(.bold)
-                Text("Le tue sessioni")
-                    .font(.subheadline)
-                    .padding(.horizontal, 16)
-                    .fontWeight(.medium)
-            }
-            
-            HStack (alignment: .center, spacing: 15){
-                StatCard(titolo: "Sessioni", valore: storicoSessioniDB.count)
-                Spacer()
-                StatCard(titolo: "Colpi tot.", valore: colpiTotali)
-                Spacer()
-                StatCard(titolo: "Minuti giocati", valoreTesto: tempoGiocatoFormattato)
-            }
-            .padding(.horizontal)
-            .padding(.vertical)
-            
-            ScrollView {
-                VStack (spacing: 20) {
-                    if (storicoSessioniDB.isEmpty) {
-                        Text("Nessuna sessione ancora registrata")
-                    } else {
-                        ForEach(storicoSessioniDB) { sessione in
-                            // per evitare che l'app vada in crash se i colpi totali sono 0
-                            let colpiTot = sessione.colpiTotali > 0 ? Double(sessione.colpiTotali) : 1.0
-
-                            // Ora la divisione avviene tra due Double (es. 15.0 / 30.0 = 0.5)
-                            let percDritti = Int((Double(sessione.dritto) / colpiTot) * 100)
-                            let percRovesci = sessione.colpiTotali > 0 ? (100 - percDritti) : 0
-
+                ScrollView {
+                    LazyVStack(spacing: 12) {
+                        if sessioni.isEmpty {
+                            Text("Avvia una registrazione dal Watch: a fine partita la trovi qui.")
+                                .foregroundStyle(Color.testoTenue)
+                                .riquadro()
+                        }
+                        ForEach(ordinate) { sessione in
                             NavigationLink {
                                 DettaglioSessioneView(sessione: sessione)
                             } label: {
-                                SessionCard(
-                                    titolo: "Session Padel",
-                                    dataOra: sessione.orario,
-                                    durata: sessione.durata,
-                                    colpiTotali: sessione.colpiTotali,
-                                    colpiDritto: percDritti,
-                                    colpiRovescio: percRovesci,
-                                    battitoMedio: sessione.battitoMedio,
-                                    battitoMassimo: sessione.battitoMassimo
-                                )
+                                SessionCard(sessione: sessione)
                             }
                             .buttonStyle(.plain)
                         }
                     }
+                    .padding(16)
                 }
             }
+            .background(Color.sfondo)
+            .navigationTitle("Sessioni") // usato dal pulsante "indietro" del dettaglio
+            .toolbar(.hidden, for: .navigationBar)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding()
+        .tint(.campo)
+        .preferredColorScheme(.light)
+    }
+
+    private var intestazione: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("PadelHits")
+                .font(.largeTitle.weight(.heavy))
+            Text(riepilogo)
+                .font(.subheadline)
+                .opacity(0.9)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 24)
+        .padding(.top, 12)
+        .padding(.bottom, 20)
+        .background(Color.campo.ignoresSafeArea(edges: .top))
+        .overlay(alignment: .bottom) {
+            Color.pallina.frame(height: 5)
+        }
     }
 }
 
 #Preview {
     ContentView()
+        .modelContainer(for: SessionePadel.self, inMemory: true)
 }

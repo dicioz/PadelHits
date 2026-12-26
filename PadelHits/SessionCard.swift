@@ -1,71 +1,69 @@
 import SwiftUI
 
+// Riga dell'elenco: giorno, colpi, divisione rovescio/dritto e battito medio
 struct SessionCard: View {
-    var titolo: String
-    var dataOra: String
-    var durata: String
-    var colpiTotali: Int
-    var colpiDritto: Int
-    var colpiRovescio: Int
-    var battitoMedio: Int? = nil
-    var battitoMassimo: Int? = nil
-    // var colpiVibora: Int
-    
-    // calcola il colpo con il valore massimo per proporzionare le barre
-    //private var maxColpi: Int {
-      //  max(colpiDritto, colpiRovescio)
-    //}
-    
+    let sessione: SessionePadel
+
     var body: some View {
-        VStack (spacing: 24) {
-            HStack (alignment: .top) {
-                VStack (alignment: .leading) {
-                    Text(titolo)
-                        .font(.title3)
-                        .fontWeight(.bold)
-                        .foregroundStyle(.white)
-                    Text(dataOra)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(sessione.titoloGiorno)
+                        .font(.headline)
+                        .foregroundStyle(Color.campoScuro)
+                    Text("\(sessione.ora), \(durataLeggibile(sessione.secondiTotali))")
                         .font(.subheadline)
-                        .foregroundStyle(.gray)
+                        .foregroundStyle(Color.testoTenue)
                 }
                 Spacer()
-
-                VStack (alignment: .trailing, spacing: 6) {
-                    Text(durata)
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Color.black.opacity(0.3))
-                        .clipShape(Capsule())
-
-                    // Numero totale di colpi della singola sessione
-                    Text("\(colpiTotali) colpi")
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Color.black.opacity(0.3))
-                        .clipShape(Capsule())
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text("\(sessione.colpiTotali)")
+                        .font(.title.weight(.heavy))
+                        .foregroundStyle(Color.campoScuro)
+                    Text("colpi")
+                        .font(.caption)
+                        .foregroundStyle(Color.testoTenue)
                 }
             }
-            VStack (spacing: 16){
-                StatRow(etichetta: "Dritto", valore: colpiDritto, massimo: 100, colore: .blue)
-                StatRow(etichetta: "Rovescio", valore: colpiRovescio, massimo: 100, colore: .green)
-                //StatRow(etichetta: "Vibora", valore: colpiVibora, massimo: maxColpi, colore: .orange)
+
+            if sessione.colpiTotali > 0 {
+                BarraColpi(percentualeRovescio: sessione.percentualeRovescio)
             }
-            if let battitoMedio, let battitoMassimo {
-                Label("Media \(battitoMedio) · Max \(battitoMassimo) bpm", systemImage: "heart.fill")
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+
+            HStack {
+                Text(sessione.colpiTotali > 0
+                     ? "Rovescio \(sessione.percentualeRovescio)% · Dritto \(sessione.percentualeDritto)%"
+                     : "Nessun colpo riconosciuto")
+                Spacer()
+                if let medio = sessione.battitoMedio {
+                    Image(systemName: "heart.fill")
+                        .foregroundStyle(Color.cuore)
+                        .accessibilityLabel("Battito medio")
+                    Text("\(medio) bpm")
+                        .fontWeight(.semibold)
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(Color.campoScuro)
+        }
+        .riquadro()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// Barra sottile: rovescio a sinistra (scuro), dritto a destra
+struct BarraColpi: View {
+    let percentualeRovescio: Int
+
+    var body: some View {
+        GeometryReader { geometria in
+            HStack(spacing: 2) {
+                Color.campoScuro
+                    .frame(width: geometria.size.width * CGFloat(percentualeRovescio) / 100)
+                Color.campo
             }
         }
-        .padding(20)
-        .background(Color(UIColor.darkGray).opacity(0.8))
-        .cornerRadius(20)
+        .frame(height: 8)
+        .accessibilityHidden(true)
     }
 }
