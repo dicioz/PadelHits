@@ -170,7 +170,9 @@ func frase(_ punti: [Bool]) -> String {
 verifica(frase(unSet(false) + unSet(true) + unSet(true)) == "Sotto di un set, l'hai ribaltata.", "racconto: rimonta")
 verifica(frase(unSet(true) + unSet(true)) == "Vinta senza lasciare un set.", "racconto: netta")
 verifica(frase(unSet(false) + unSet(false)) == "Giornata loro.", "racconto: persa netta")
-verifica(frase([true]) == "Partita rimasta aperta.", "racconto: aperta")
+verifica(frase(unSet(true)) == "Partita rimasta aperta.", "racconto: aperta")
+// Senza nemmeno un game non c'è un risultato: si racconta il resto
+verifica(frase([true]) == "Cuore fino a 170: partita tirata.", "racconto: nessun game")
 verifica(Racconto.frase(punteggio: nil, secondi: 5280, battitoMedio: 138, battitoMassimo: 150)
          == "1h 28m in campo, 138 bpm di media.", "racconto: battito medio")
 verifica(Racconto.frase(punteggio: nil, secondi: 33, battitoMedio: nil, battitoMassimo: nil)
