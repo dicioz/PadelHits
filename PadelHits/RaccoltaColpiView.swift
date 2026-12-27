@@ -105,7 +105,7 @@ struct RaccoltaColpiView: View {
 
     private func aggiorna() {
         let file = (try? FileManager.default.contentsOfDirectory(at: CartelleSessioni.raccolta, includingPropertiesForKeys: nil)) ?? []
-        registrazioni = file.compactMap(Registrazione.init).sorted { $0.data > $1.data }
+        registrazioni = file.compactMap { Registrazione($0) }.sorted { $0.data > $1.data }
     }
 }
 
