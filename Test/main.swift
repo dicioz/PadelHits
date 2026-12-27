@@ -1,5 +1,5 @@
 // Verifica delle regole del punteggio, senza Xcode:
-//   swiftc Punteggio.swift PadelHits/Film.swift PadelHits/Card.swift Test/main.swift -o /tmp/test_punteggio && /tmp/test_punteggio
+//   swiftc Punteggio.swift PadelHits/Film.swift PadelHits/Card.swift PadelHits/Racconto.swift Test/main.swift -o /tmp/test_punteggio && /tmp/test_punteggio
 
 import Foundation
 
@@ -161,6 +161,20 @@ let cardSenzaPunteggio = Card(durata: 3450, battitoMassimo: 155, film: senzaOrar
 verifica(cardSenzaPunteggio.risultato == "58 minuti" && cardSenzaPunteggio.percentualePunti == nil, "card senza punteggio")
 verifica(cardSenzaPunteggio.datoForte == "Il cuore fino a 155 bpm", "card: battito")
 verifica(Card(durata: 40, battitoMassimo: nil, film: senzaOrari, punti: []).datoForte == nil, "card senza niente")
+
+// La frase del diario: un set è fatto di 6 game da 4 punti
+func unSet(_ nostro: Bool) -> [Bool] { Array(repeating: nostro, count: 24) }
+func frase(_ punti: [Bool]) -> String {
+    Racconto.frase(punteggio: Punteggio(regole: regole(), punti: punti), secondi: 3600, battitoMedio: 130, battitoMassimo: 170)
+}
+verifica(frase(unSet(false) + unSet(true) + unSet(true)) == "Sotto di un set, l'hai ribaltata.", "racconto: rimonta")
+verifica(frase(unSet(true) + unSet(true)) == "Vinta senza lasciare un set.", "racconto: netta")
+verifica(frase(unSet(false) + unSet(false)) == "Giornata loro.", "racconto: persa netta")
+verifica(frase([true]) == "Partita rimasta aperta.", "racconto: aperta")
+verifica(Racconto.frase(punteggio: nil, secondi: 5280, battitoMedio: 138, battitoMassimo: 150)
+         == "1h 28m in campo, 138 bpm di media.", "racconto: battito medio")
+verifica(Racconto.frase(punteggio: nil, secondi: 33, battitoMedio: nil, battitoMassimo: nil)
+         == "33 secondi in campo.", "racconto: solo durata")
 
 print(errori == 0 ? "Tutto a posto" : "\(errori) errori")
 exit(errori == 0 ? 0 : 1)

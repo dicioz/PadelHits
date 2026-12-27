@@ -9,6 +9,12 @@ import SwiftUI
 import SwiftData
 import Charts
 
+// Un film pronto da presentare a tutto schermo
+struct FilmDaVedere: Identifiable {
+    let id = UUID()
+    let film: Film
+}
+
 struct DettaglioSessioneView: View {
     let sessione: SessionePadel
 
@@ -17,11 +23,6 @@ struct DettaglioSessioneView: View {
     @State private var confermaEliminazione = false
     @State private var film: FilmDaVedere?
     @State private var mostraCard = false
-
-    private struct FilmDaVedere: Identifiable {
-        let id = UUID()
-        let film: Film
-    }
 
     var body: some View {
         ScrollView {
