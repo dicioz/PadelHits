@@ -18,9 +18,9 @@ nonisolated final class CSVWriter: @unchecked Sendable {
     private(set) var campioni = 0
     private(set) var erroreScrittura = false
 
-    init(url: URL) throws {
+    init(url: URL, intestazione: String = "timestamp,ax,ay,az,gx,gy,gz") throws {
         self.url = url
-        try Data("timestamp,ax,ay,az,gx,gy,gz\n".utf8).write(to: url)
+        try Data((intestazione + "\n").utf8).write(to: url)
         handle = try FileHandle(forWritingTo: url)
         try handle.seekToEnd()
     }
