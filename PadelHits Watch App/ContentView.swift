@@ -194,6 +194,15 @@ struct ContentView: View {
         .buttonStyle(.glassProminent)
         .tint(.pallina)
 
+        // Registrazione guidata, per insegnare i colpi al modello
+        NavigationLink {
+            RaccoltaView()
+        } label: {
+            Text("Registra colpi")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glass)
+
         // Le regole ricevute dall'iPhone, per controllarle prima di iniziare
         Text((RegolePartita.leggi(datiRegole) ?? RegolePartita()).riassunto)
             .font(.caption2)
@@ -242,8 +251,9 @@ struct ContentView: View {
 
             // Condividi singolo file
             ForEach(Array(recorder.fileInAttesa.enumerated()), id: \.element) { i, url in
-                ShareLink(item: url, preview: SharePreview("Sessione \(i + 1)")) {
-                    Text("Sessione \(i + 1)")
+                let nome = url.lastPathComponent.hasPrefix("colpi_") ? "Colpi \(i + 1)" : "Sessione \(i + 1)"
+                ShareLink(item: url, preview: SharePreview(nome)) {
+                    Text(nome)
                         .font(.caption2)
                 }
             }

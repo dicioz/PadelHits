@@ -37,6 +37,12 @@ nonisolated enum CartelleSessioni {
         return url
     }
 
+    static var raccolta: URL {
+        let url = documenti.appendingPathComponent("Raccolta", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
     static var inAttesa: [URL] {
         let file = (try? FileManager.default.contentsOfDirectory(at: daElaborare, includingPropertiesForKeys: nil)) ?? []
         return file
@@ -47,6 +53,14 @@ nonisolated enum CartelleSessioni {
     // Sposta il file appena ricevuto al sicuro. Se è già arrivato in passato non fa nulla.
     static func conserva(_ temporaneo: URL) throws {
         let nome = temporaneo.lastPathComponent
+        // Le registrazioni guidate dei colpi non sono partite: vanno da parte, senza analisi
+        if nome.hasPrefix("colpi_") {
+            let destinazione = raccolta.appendingPathComponent(nome)
+            if !FileManager.default.fileExists(atPath: destinazione.path) {
+                try FileManager.default.moveItem(at: temporaneo, to: destinazione)
+            }
+            return
+        }
         let inCoda = daElaborare.appendingPathComponent(nome)
         let elaborato = documenti.appendingPathComponent(nome)
         if FileManager.default.fileExists(atPath: inCoda.path) || FileManager.default.fileExists(atPath: elaborato.path) {

@@ -11,6 +11,7 @@ struct ContentView: View {
     @Query private var sessioni: [SessionePadel] // se il database cambia, la UI si aggiorna
 
     @State private var mostraRegole = false
+    @State private var mostraRaccolta = false
 
     // La più recente in cima
     private var ordinate: [SessionePadel] {
@@ -26,6 +27,8 @@ struct ContentView: View {
                             .font(.largo(.subheadline))
                             .foregroundStyle(Color.pallina)
                         Spacer()
+                        Button("Colpi") { mostraRaccolta = true }
+                            .buttonStyle(.glass)
                         Button("Regole") { mostraRegole = true }
                             .buttonStyle(.glass)
                     }
@@ -57,6 +60,7 @@ struct ContentView: View {
             .navigationTitle("Partite") // usato dal pulsante "indietro" del dettaglio
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $mostraRegole) { RegoleView() }
+            .sheet(isPresented: $mostraRaccolta) { RaccoltaColpiView() }
         }
         .tint(.white)
         .preferredColorScheme(.dark)
